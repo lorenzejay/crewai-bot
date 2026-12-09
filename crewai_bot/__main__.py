@@ -38,13 +38,29 @@ def build_agent(cfg=None):
         # Always-loaded memory: becomes part of the system prompt every session.
         agent.backstory = f"{agent.backstory}\n\n# Who you are and who you work for\n{identity}"
     if cfg is not None:
-        outbox = DATA_DIR / cfg.channels.get("outbox_file", "state/outbox.md")
-        recent = memory.recent_activity(outbox)
-        if recent:
+        from crewai_bot import history
+
+        conf = cfg.raw.get("history", {})
+        thread = history.transcript(
+            limit=int(conf.get("restore_messages", 40)), hours=int(conf.get("restore_hours", 36))
+        )
+        if thread:
+            # Restored after a restart, redeploy or daily renewal: continue it.
             agent.backstory += (
-                "\n\n# What you told the user recently (earlier conversations)\n"
-                "Do not report these again unless something changed.\n" + recent
+                "\n\n# Your recent conversation with the user (restored from history)\n"
+                "This conversation was restarted; these are its latest messages, oldest "
+                "first, across terminal, iMessage and your own reports. Continue from them: "
+                "when the user refers to something earlier, it is here. Do not repeat "
+                "reports unless something changed.\n" + thread
             )
+        else:
+            outbox = DATA_DIR / cfg.channels.get("outbox_file", "state/outbox.md")
+            recent = memory.recent_activity(outbox)
+            if recent:
+                agent.backstory += (
+                    "\n\n# What you told the user recently (earlier conversations)\n"
+                    "Do not report these again unless something changed.\n" + recent
+                )
     return agent
 
 
@@ -97,11 +113,19 @@ def main() -> None:
         # CrewAI warns about token counting on some providers every turn; keep chat clean.
         logging.getLogger("crewai.llms.base_llm").setLevel(logging.ERROR)
 
-    from crewai_bot import channels, composio_client, memory, observability, policy
+    from crewai_bot import (
+        channels,
+        composio_client,
+        history,
+        memory,
+        observability,
+        policy,
+    )
     from crewai_bot.proactive import ProactiveEngine
     from crewai_bot.runtime import TURN_LOCK, turn
 
     cfg = load_config()
+    history.prune(int(cfg.raw.get("history", {}).get("retention_days", 90)))
     tracing = observability.setup()
     amp_tracing = observability.setup_amp()
     channels.build(cfg, interactive=not args.daemon)
@@ -200,7 +224,10 @@ def main() -> None:
             if note is None:
                 print("No pending action with that id.")
                 continue
-            print(f"\nbot › {run_turn(note, 'attended', 'approval')}")
+            history.record("terminal", "user", text, kind="approval")
+            reply = run_turn(note, "attended", "approval")
+            history.record("terminal", "assistant", reply, kind="approval")
+            print(f"\nbot › {reply}")
         elif cmd == "/heartbeat":
             engine.run_now("heartbeat")
         elif cmd == "/dream":
@@ -214,8 +241,10 @@ def main() -> None:
             if not TURN_LOCK.acquire(blocking=False):
                 print("(finishing a background task first…)")
                 TURN_LOCK.acquire()
+            history.record("terminal", "user", text, kind="chat")
             try:
                 reply = run_turn(text, "attended")
+                history.record("terminal", "assistant", reply, kind="chat")
             except Exception as exc:  # keep the REPL alive
                 reply = f"[error] {exc}"
             finally:

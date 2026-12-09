@@ -30,9 +30,12 @@ A full walkthrough with diagrams is in `docs/architecture.html`.
 | Permissions | Block, allow, ask, or queue for approval, decided in code | `crewai_bot/policy.py`, `bot.json` → `policy` |
 | Observability | One Braintrust trace per turn, with every model call and gate decision | `crewai_bot/observability.py` |
 
-Conversations renew daily (and on restart), starting from long-term memory and
-what the bot recently told you, so a bot that never stops never outgrows its
-context.
+Conversations renew daily (and on restart), so a bot that never stops never
+outgrows its context. Every message in and out (terminal, iMessage, the bot's own
+reports) is kept in SQLite on the data volume (`state/history.db`,
+`crewai_bot/history.py`), and each new conversation starts from long-term memory
+plus the latest messages, so a thread carries on across restarts and redeploys.
+History older than 90 days is pruned (`bot.json` → `history`).
 
 ## Run it locally
 

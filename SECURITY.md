@@ -40,5 +40,8 @@ vulnerability) rather than a public issue. We aim to reply within three working 
 - Exa searches run without approval; a search query is a narrow channel through
   which injected text could try to leak data. The bot is told never to put
   secrets or memory contents into queries.
-- The bot keeps one data volume on the instance. Snapshot it (AWS Backup or
-  Data Lifecycle Manager) if its memory matters to you.
+- The bot keeps one data volume on the instance: memory, state and the message
+  history (`history.db`, your texts and its replies, pruned after 90 days).
+  The file stays on the encrypted disk; recent messages are restored into the
+  prompt, so they reach Claude and any tracing service, like every turn does.
+  Snapshot the volume (AWS Backup or Data Lifecycle Manager) if it matters to you.

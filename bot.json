@@ -95,5 +95,10 @@
   "session": {
     "rotate_daily_at": "03:00",
     "max_turns": 80
+  },
+  "history": {
+    "retention_days": 90,
+    "restore_messages": 40,
+    "restore_hours": 36
   }
 }

@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
-from crewai_bot import channels, memory, observability, policy
+from crewai_bot import channels, history, memory, observability, policy
 from crewai_bot.config import STATE_DIR, BotConfig
 from crewai_bot.runtime import turn
 
@@ -223,6 +223,7 @@ class ProactiveEngine:
 
         reply = self.run_turn(message, "unattended", job.kind).strip()
         if reply and not any(reply.startswith(t) for t in QUIET_TOKENS):
+            history.record("proactive", "assistant", f"{title}: {reply}", kind=job.kind)
             channels.get().notify(reply, title=title)
         else:
             log.info("%s: nothing to report", job.kind)
@@ -236,6 +237,10 @@ class ProactiveEngine:
         text = msg["text"].strip()
         word, _, arg = text.lstrip("/").partition(" ")
         word = word.lower()
+        is_command = word in {"approvals", "pending", "heartbeat", "help"} or (
+            word in {"approve", "deny"} and bool(arg.strip())
+        )
+        history.record("imessage", "user", text, kind="command" if is_command else "imessage")
 
         if word in {"approvals", "pending"}:
             items = policy.pending()
@@ -251,13 +256,16 @@ class ProactiveEngine:
                 else f"No pending action {arg.strip()}."
             )
         elif word == "heartbeat":
-            channel.reply("Running a heartbeat now.", msg["chat_id"])
+            reply = "Running a heartbeat now."
+            history.record("imessage", "assistant", reply, kind="command")
+            channel.reply(reply, msg["chat_id"])
             self.enqueue("heartbeat")
             return
         elif word == "help":
             reply = IMESSAGE_HELP
         else:
             reply = self.run_turn(IMESSAGE_PROMPT.format(now=now, text=text), "remote", "imessage")
+        history.record("imessage", "assistant", reply, kind="command" if is_command else "imessage")
         channel.reply(reply, msg["chat_id"])
 
 

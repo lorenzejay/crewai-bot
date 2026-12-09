@@ -195,7 +195,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="k" x="20" y="470">AROUND EVERY TURN</text>
         <rect class="bx" x="20" y="482" width="270" height="62" rx="6"/><text class="t" x="34" y="506">Replies</text><text class="s" x="34" y="526">terminal · iMessage · outbox file</text>
         <rect class="bx" x="310" y="482" width="280" height="62" rx="6"/><text class="t" x="324" y="506">Approval queue</text><text class="s" x="324" y="526">approve &lt;id&gt; → the runner runs it · 24 h</text>
-        <rect class="bx" x="610" y="482" width="280" height="62" rx="6"/><text class="t" x="624" y="506">Data volume</text><text class="s" x="624" y="526">memory, daily notes, approvals, budget</text>
+        <rect class="bx" x="610" y="482" width="280" height="62" rx="6"/><text class="t" x="624" y="506">Data volume</text><text class="s" x="624" y="526">memory, message history (SQLite), approvals</text>
         <rect class="bx" x="910" y="482" width="270" height="62" rx="6"/><text class="t" x="924" y="506">Traces</text><text class="s" x="924" y="526">Braintrust + CrewAI AMP, per turn</text>
       </svg>
       </div>
@@ -387,7 +387,7 @@ const dec=[
  ["Two Composio tools instead of hundreds","The model searches for the right tool, then runs it. Context stays small, and OAuth tokens stay in Composio, never in the bot.","One extra hop per action, plus a dependency on Composio being up."],
  ["Run mode decides what a write may do","Attended, remote and unattended turns differ in one thing: whether you can say yes right now. Background turns can't do anything unseen.","A heartbeat that wants to run tests or comment has to wait for your approval."],
  ["The runner carries out approvals","When you approve, code runs the exact queued call. The model can't approve or alter its own request.","Approved actions run as queued, so a stale request has to be denied and asked again."],
- ["A fresh conversation every day","The conversation restarts at 03:00 or after 80 turns, seeded with MEMORY.md and recent reports. An always-on bot never outgrows its context.","Detail from earlier in the day leaves the context. It's still searchable with memory_search."],
+ ["A fresh conversation every day","The conversation restarts at 03:00, after 80 turns or on a redeploy, seeded with MEMORY.md and the latest messages from SQLite. An always-on bot never outgrows its context, and a thread carries on across restarts.","Only the latest 40 messages from the last 36 hours come back word for word. Older detail lives in MEMORY.md and the daily notes."],
  ["Memory as plain Markdown","SOUL, IDENTITY, USER and MEMORY are files you can read and edit. Daily notes fold into MEMORY.md each night.","No vector store, so search is by keyword over notes, not by meaning."]
 ];
 document.getElementById("dec").innerHTML=dec.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
@@ -399,7 +399,8 @@ const st=[
  ["OAuth tokens for GitHub, Exa, Daytona","Composio","Until revoked","Never"],
  ["Memory and daily notes","/data/memory","Permanent; folded nightly","Never"],
  ["Approvals, budget, outbox, webhook ids","/data/state","Approvals 24 h, budget daily","Never"],
- ["The conversation","Process memory","Until 03:00 or 80 turns","Never"],
+ ["The live conversation","Process memory","Until 03:00, 80 turns or a restart","Never"],
+ ["Message history: texts, replies, reports","/data/state/history.db (SQLite)","90 days; restored into each new conversation","Never"],
  ["Traces","Braintrust and CrewAI AMP","Their retention","Never"]
 ];
 document.getElementById("st").innerHTML=st.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("");
@@ -408,7 +409,7 @@ const lim=[
 ];
 document.getElementById("lim").innerHTML=lim.map(r=>`<tr><td>${esc(r[0])}</td><td style="text-align:right;white-space:nowrap">${esc(r[1])}</td></tr>`).join("");
 const gaps=[
- ["One instance, no failover.","A reboot or deploy drops the turn in flight and anything waiting in the in-memory queue."],
+ ["One instance, no failover.","A reboot or deploy drops the turn in flight and anything waiting in the in-memory queue. The thread itself is restored from SQLite."],
  ["No backups of /data.","Memory and state sit on one EBS volume with no snapshot schedule yet."],
  ["Tests are thin.","CI checks imports, dependencies, secrets, Terraform and the image. There are no unit tests of the gate or the scheduler yet."],
  ["GitHub triggers aren't pointed at a repo.","bot.json still has OWNER/REPO placeholders."],

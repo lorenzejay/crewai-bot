@@ -6,7 +6,8 @@ writes lives in DATA_DIR (``CREWAI_BOT_DATA``; defaults to ROOT for local runs,
 
 - ``DATA_DIR/memory``: identity files, MEMORY.md, daily notes. Seeded from the
   templates in ``ROOT/memory`` on first start, then never overwritten.
-- ``DATA_DIR/state``: Composio session, approvals, outbox, iMessage chat id.
+- ``DATA_DIR/state``: conversation history (history.db), Composio session,
+  approvals, outbox, iMessage chat id.
 """
 
 from __future__ import annotations
