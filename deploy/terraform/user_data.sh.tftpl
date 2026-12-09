@@ -12,6 +12,7 @@ docker network inspect crewai >/dev/null 2>&1 || docker network create --subnet 
 # No SSH at all: port 22 is closed, but the daemon shouldn't run either.
 # Shell access is SSM Session Manager.
 systemctl disable --now sshd || true
+systemctl mask sshd  # cloud-init would start it again at boot
 dnf -y remove ec2-instance-connect || true
 
 # Only the bot container may reach the instance metadata service (and so the
