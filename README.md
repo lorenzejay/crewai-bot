@@ -1,0 +1,135 @@
+# crewai-bot
+
+A personal engineering bot that works while you don't. Built on CrewAI's
+**conversational Agent**, it reaches GitHub, the web (Exa) and coding sandboxes
+(Daytona) through **Composio**, texts you from its own iMessage number, and
+wakes on its own every 30 minutes to check what needs you.
+
+Every action it takes passes a permission gate written in code, not in a prompt.
+See [SECURITY.md](SECURITY.md) for the threat model.
+
+```text
+you (terminal or iMessage) ─┐
+heartbeat, every 30 min ────┼─▶ one turn at a time ─▶ Agent (Claude) ─▶ permission gate ─▶ Composio ─▶ Exa · GitHub · Daytona
+GitHub events (triggers) ───┤                                    │
+nightly memory "dream" ─────┘                                    └─▶ reply: terminal · iMessage · outbox
+```
+
+A full walkthrough with diagrams is in `docs/architecture.html`.
+
+## What makes it a bot, not a chat
+
+| Part | How it works here | Where |
+|---|---|---|
+| Model | Claude Sonnet 5.5 | `agent.json` |
+| Loop | CrewAI's agent loop runs tools until the turn is done | CrewAI |
+| Tools + auth | Search Composio for the right tool, then run it, so context stays small. OAuth lives in Composio. | `tools/`, `crewai_bot/composio_client.py` |
+| Channels | Terminal, iMessage via Linq (two-way), an outbox file | `crewai_bot/channels.py`, `crewai_bot/imessage.py` |
+| Identity + memory | `SOUL`/`IDENTITY`/`USER`/`MEMORY.md` load every conversation; daily notes are searched; a 3am "dream" folds them into `MEMORY.md` | `memory/`, `crewai_bot/memory.py` |
+| Proactivity | Heartbeat checklist, Composio triggers, one prioritized job queue: your texts first | `crewai_bot/proactive.py`, `memory/HEARTBEAT.md` |
+| Permissions | Block, allow, ask, or queue for approval, decided in code | `crewai_bot/policy.py`, `bot.json` → `policy` |
+| Observability | One Braintrust trace per turn, with every model call and gate decision | `crewai_bot/observability.py` |
+
+Conversations renew daily (and on restart), starting from long-term memory and
+what the bot recently told you, so a bot that never stops never outgrows its
+context.
+
+## Run it locally
+
+You need [uv](https://docs.astral.sh/uv/), an Anthropic API key, and a
+[Composio](https://composio.dev) project API key (`ak_...`) with Exa, GitHub and
+Daytona connected.
+
+```sh
+cp .env.example .env        # fill in the keys; never commit .env
+uv sync
+uv run python -m crewai_bot             # chat + proactive (default)
+uv run python -m crewai_bot --daemon    # proactive only
+```
+
+Then fill in `memory/USER.md` (who you are, which repos matter) and adjust
+`memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
+`REPO` in `bot.json` → `proactive.triggers`.
+
+Chat commands: `/apps`, `/connect <app>`, `/approvals`, `/approve <id>`,
+`/deny <id>`, `/heartbeat`, `/dream`, `/remember <text>`, `/quit`.
+
+## iMessage
+
+The bot gets its own number through [Linq](https://linqapp.com): reports arrive as
+texts, and you can text back. Text `approvals`, `approve <id>`, `deny <id>` or
+`heartbeat`; anything else is a conversation.
+
+1. Get a Linq number and API key; set `LINQ_API_KEY` and `LINQ_OWNER_NUMBER` (your
+   own number, the only one the bot will talk to).
+2. Create a Linq webhook for `message.received` pointing at
+   `https://<host>/linq?version=2026-02-03`, and set `LINQ_WEBHOOK_SECRET` to its
+   signing secret. Locally, `ngrok http 8787` gives you a host; in production,
+   Terraform prints the URL.
+
+## Deploy to AWS
+
+One Graviton instance (`t4g.micro`, about $11/month) runs the bot and Caddy
+(automatic HTTPS). No SSH, secrets in SSM Parameter Store, deploys from GitHub
+Actions over OIDC. Everything is in `deploy/`.
+
+1. **Image.** Push to `main`: `.github/workflows/deploy.yml` runs CI (secret
+   scan, dependency audit, Terraform validate, image checks), then builds the
+   arm64 image and pushes it to GHCR. Make the package public (or add pull
+   credentials). Only `main` can deploy, so protect it: require a pull request
+   and a passing `ci` before merging.
+2. **Infrastructure.**
+   ```sh
+   cd deploy/terraform
+   cp example.tfvars terraform.tfvars   # set bot_image and github_repo
+   terraform init && terraform apply
+   ```
+3. **Secrets.** Create keys just for this deployment (with a spend limit on the
+   model key), put them in a local `.env.production`, then:
+   ```sh
+   uv run --extra aws python deploy/put_secrets.py --env .env.production
+   ```
+4. **Wire up.** Register the `webhook_url` output in Linq. In GitHub, set the
+   repository variables `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` and `AWS_INSTANCE_ID`
+   from `terraform output`; later pushes to `main` roll out automatically. A
+   rollout pulls the new image before stopping the old one, and rolls back if
+   the bot doesn't stay up for 45 seconds.
+5. **Shell, if you need one:** `terraform output shell` (SSM Session Manager).
+
+`deploy/docker-compose.yml` runs the same two containers on any other Docker host.
+
+## Permissions
+
+| Decision | When | Example |
+|---|---|---|
+| block | `policy.blocked` | delete a repo, merge, edit secrets or branch protection |
+| allow | reads, Exa; Daytona while you're present | list PRs, search the web, run tests while you chat |
+| confirm | any other write while you chat in the terminal | you answer y/N |
+| queue | any other write in a background or texted turn; Daytona in background turns | waits for `approve <id>`; expires after 24h |
+
+Approvals are executed by the runner, not the model, so the model cannot approve
+its own request. Composio adds its own limits underneath: only three toolkits,
+GitHub tools tagged destructive switched off, and its sandbox disabled.
+
+## Observability
+
+Set `BRAINTRUST_API_KEY` and every turn becomes a trace in the Braintrust project
+`crewai-bot`: `turn:chat`, `turn:imessage`, `turn:heartbeat`, `turn:event`,
+`turn:approval`, `dream`. Each holds the Claude calls (prompts, tokens) and the
+tool calls with `bot.policy_decision`, an audit trail of everything the bot tried.
+
+## Layout
+
+```text
+agent.json        the Agent: role, model, tools, skills
+bot.json          schedule, triggers, channels, permission policy
+crewai_bot/       runtime: runner, gate, memory, channels, iMessage, tracing
+tools/            the four tools the agent calls
+skills/           github-triage, research-brief, sandbox-verify
+memory/           templates for identity and memory (copied to the data dir)
+deploy/           Caddyfile, Compose, Terraform, secrets script
+Dockerfile        non-root, read-only image; no secrets inside
+```
+
+Data the bot writes (memory, approvals, outbox) lives in `CREWAI_BOT_DATA`
+(`/data` in the container, the repo folder locally) and is never committed.

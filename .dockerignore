@@ -1,0 +1,16 @@
+# Keep secrets, local state and personal memory out of the image.
+.env
+.env.*
+!.env.example
+state/
+memory/daily/
+memory/.history/
+.git/
+.github/
+.venv/
+**/__pycache__/
+*.py[cod]
+docs/
+deploy/
+Dockerfile
+.dockerignore

@@ -1,0 +1,68 @@
+# Checks for every pull request. deploy.yml calls this same workflow, so nothing
+# reaches the server without passing it.
+# Actions are pinned to commit SHAs (Dependabot keeps them current).
+name: ci
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan history for leaked secrets
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          extra_args: --results=verified,unknown
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Install from the lockfile
+        run: uv sync --frozen --extra aws
+      - name: Import every module
+        run: uv run python -c "import crewai_bot.__main__, crewai_bot.imessage, crewai_bot.aws_secrets, tools.composio_execute"
+      - name: Audit dependencies for known vulnerabilities
+        run: |
+          uv export --frozen --no-dev --extra aws --no-hashes -o requirements.txt
+          uvx pip-audit -r requirements.txt
+
+  terraform:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy/terraform
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+      - name: First-boot script is valid shell
+        run: sed 's/\${[a-z_]*}/x/g; s/\$\${/${/g' user_data.sh.tftpl | bash -n
+
+  docker:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build -t crewai-bot:ci .
+      - name: Image must not contain secrets or local state, and must run as non-root
+        run: |
+          docker run --rm --entrypoint sh crewai-bot:ci -c '! test -e /app/.env && ! test -d /app/state && test "$(id -u)" = 10001'

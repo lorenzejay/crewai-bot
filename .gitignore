@@ -1,0 +1,29 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.crewai/
+dist/
+
+# Bot runtime state (sessions, approvals, outbox) and personal memory
+state/
+memory/daily/*.md
+memory/.history/
+
+# Secrets: never commit. .env.example is the template.
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Terraform
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate*
+deploy/terraform/*.tfvars
+!deploy/terraform/example.tfvars
+deploy/terraform/.terraform.lock.hcl.bak
+
+# Local tooling
+.DS_Store
+.ruff_cache/

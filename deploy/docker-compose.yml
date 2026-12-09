@@ -1,0 +1,42 @@
+# Runs on the EC2 instance (see deploy/terraform). Secrets are not here: the bot
+# reads them from SSM Parameter Store at startup with the instance's IAM role.
+services:
+  bot:
+    image: ${BOT_IMAGE:?set BOT_IMAGE}
+    restart: unless-stopped
+    environment:
+      SSM_PARAMETER_PREFIX: ${SSM_PARAMETER_PREFIX:-/crewai-bot/}
+      AWS_REGION: ${AWS_REGION:?set AWS_REGION}
+    volumes:
+      - bot-data:/data
+    expose: ["8787"]          # reachable by Caddy only; not published on the host
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [bot]
+    ports: ["80:80", "443:443"]
+    environment:
+      BOT_DOMAIN: ${BOT_DOMAIN:?set BOT_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  bot-data:
+  caddy-data:
+  caddy-config:

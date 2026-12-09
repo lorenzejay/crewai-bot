@@ -1,0 +1,97 @@
+#!/bin/bash
+# First-boot setup for the crewai-bot instance (Amazon Linux 2023, arm64).
+# Runs the bot and Caddy as plain `docker run` systemd services: nothing beyond
+# the OS's own packages is installed on the host.
+set -euo pipefail
+
+dnf -y install docker
+systemctl enable --now docker
+docker network inspect crewai >/dev/null 2>&1 || docker network create crewai
+
+# 1 GB swap: headroom on a 1 GB instance during long turns.
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=1024
+  chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+fi
+
+# Non-secret runtime settings. Secrets stay in SSM; the bot reads them itself.
+install -d -m 0755 /etc/crewai-bot
+cat > /etc/crewai-bot/runtime.env <<'ENV'
+BOT_IMAGE=${bot_image}
+AWS_REGION=${region}
+SSM_PARAMETER_PREFIX=${ssm_prefix}
+BOT_DOMAIN=${domain}
+ENV
+cat > /etc/crewai-bot/Caddyfile <<'CADDY'
+${caddyfile}
+CADDY
+
+cat > /etc/systemd/system/crewai-bot.service <<'UNIT'
+[Unit]
+Description=crewai-bot
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/crewai-bot/runtime.env
+Restart=always
+RestartSec=10
+# The first pull of the image can take longer than systemd's 90 s default.
+TimeoutStartSec=600
+ExecStartPre=-/usr/bin/docker rm -f crewai-bot
+ExecStartPre=/usr/bin/docker pull $${BOT_IMAGE}
+ExecStart=/usr/bin/docker run --name crewai-bot --network crewai --network-alias bot \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  --memory 768m --pids-limit 256 --log-opt max-size=10m --log-opt max-file=5 \
+  -v crewai-bot-data:/data \
+  -e SSM_PARAMETER_PREFIX=$${SSM_PARAMETER_PREFIX} -e AWS_REGION=$${AWS_REGION} \
+  $${BOT_IMAGE}
+ExecStop=/usr/bin/docker stop -t 30 crewai-bot
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+cat > /etc/systemd/system/caddy.service <<'UNIT'
+[Unit]
+Description=Caddy (TLS for the bot webhook)
+After=docker.service crewai-bot.service
+Requires=docker.service
+
+[Service]
+EnvironmentFile=/etc/crewai-bot/runtime.env
+Restart=always
+RestartSec=10
+ExecStartPre=-/usr/bin/docker rm -f caddy
+ExecStart=/usr/bin/docker run --name caddy --network crewai -p 80:80 -p 443:443 \
+  --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges:true \
+  -v /etc/crewai-bot/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy-data:/data -v caddy-config:/config \
+  -e BOT_DOMAIN=$${BOT_DOMAIN} caddy:2
+ExecStop=/usr/bin/docker stop caddy
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# Daily security updates (AL2023 pins releases; --releasever=latest gets fixes).
+cat > /etc/systemd/system/security-updates.service <<'UNIT'
+[Unit]
+Description=Apply OS security updates
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/dnf -y --releasever=latest upgrade --security
+UNIT
+cat > /etc/systemd/system/security-updates.timer <<'UNIT'
+[Unit]
+Description=Daily OS security updates
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now security-updates.timer crewai-bot.service caddy.service

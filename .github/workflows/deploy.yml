@@ -1,0 +1,129 @@
+# On every push to main: run CI, build the image, push it to GHCR, and roll it
+# out to the EC2 instance. A rollout that doesn't come up healthy is rolled back.
+#
+# AWS access is a short-lived OIDC role that only this repo's main branch can
+# assume, and that can only send a command to the one instance. No AWS keys are
+# stored in GitHub.
+#
+# Repository variables (Settings → Secrets and variables → Actions → Variables):
+#   AWS_REGION, AWS_DEPLOY_ROLE_ARN, AWS_INSTANCE_ID  (from `terraform output`)
+# Without AWS_DEPLOY_ROLE_ARN the workflow builds and pushes but doesn't deploy.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    needs: ci
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: name
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=${repo}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "latest=${repo}:latest" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ steps.name.outputs.image }}
+            ${{ steps.name.outputs.latest }}
+
+  rollout:
+    needs: image
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-24.04
+    # No `environment:` here: it would change the OIDC subject to
+    # repo:<repo>:environment:<name>, and the AWS role only trusts refs/heads/main.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Roll out this commit's image, roll back if unhealthy
+        env:
+          IMAGE: ${{ needs.image.outputs.image }}
+          INSTANCE: ${{ vars.AWS_INSTANCE_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE" =~ ^ghcr\.io/[a-z0-9._/-]+:[0-9a-f]{40}$ ]] || { echo "unexpected image: $IMAGE"; exit 1; }
+          [[ "$INSTANCE" =~ ^i-[0-9a-f]+$ ]] || { echo "unexpected instance id"; exit 1; }
+
+          # Runs as root on the instance. Pulls first, so the running bot keeps
+          # going if the pull fails, then restarts and checks it stays up.
+          cat > rollout.sh <<'SH'
+          set -eu
+          env_file=/etc/crewai-bot/runtime.env
+          prev=$(sed -n 's/^BOT_IMAGE=//p' "$env_file")
+          docker pull "$IMAGE"
+          restarts_before=$(systemctl show -p NRestarts --value crewai-bot)
+          sed -i "s#^BOT_IMAGE=.*#BOT_IMAGE=$IMAGE#" "$env_file"
+          systemctl restart crewai-bot
+          sleep 45
+          if systemctl is-active --quiet crewai-bot \
+             && [ "$(docker inspect -f '{{.State.Running}}' crewai-bot 2>/dev/null)" = true ] \
+             && [ "$(systemctl show -p NRestarts --value crewai-bot)" = "$restarts_before" ]; then
+            echo "deployed $IMAGE"
+            docker image prune -af --filter "until=168h" >/dev/null || true
+          else
+            echo "unhealthy; rolling back to $prev"
+            docker logs --tail 50 crewai-bot 2>&1 || true
+            sed -i "s#^BOT_IMAGE=.*#BOT_IMAGE=$prev#" "$env_file"
+            systemctl restart crewai-bot
+            exit 1
+          fi
+          SH
+          script="IMAGE='$IMAGE'"$'\n'"$(cat rollout.sh)"
+          jq -n --arg s "$script" '{commands: [$s]}' > params.json
+
+          cmd_id=$(aws ssm send-command --instance-ids "$INSTANCE" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::7}" \
+            --timeout-seconds 600 \
+            --parameters file://params.json \
+            --query Command.CommandId --output text)
+
+          # The built-in `aws ssm wait` gives up after 100 s; a first pull can take longer.
+          for _ in $(seq 1 120); do
+            status=$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) sleep 5 ;; *) break ;; esac
+          done
+          aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE" \
+            --query '[StandardOutputContent,StandardErrorContent]' --output text
+          echo "status: $status"
+          [ "$status" = Success ]

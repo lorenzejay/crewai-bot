@@ -1,0 +1,99 @@
+{
+  "composio": {
+    "user_id": "default",
+    "toolkits": [
+      "exa",
+      "github",
+      "daytona"
+    ],
+    "tools": {
+      "github": {
+        "tags": {
+          "disable": [
+            "destructiveHint"
+          ]
+        }
+      }
+    },
+    "disable_composio_sandbox": true
+  },
+  "proactive": {
+    "heartbeat": {
+      "enabled": true,
+      "every_minutes": 30,
+      "quiet_hours": [
+        "23:00",
+        "07:00"
+      ]
+    },
+    "dream": {
+      "enabled": true,
+      "at": "03:00",
+      "days_to_fold": 7
+    },
+    "triggers": {
+      "enabled": true,
+      "subscriptions": [
+        {
+          "slug": "GITHUB_PULL_REQUEST_EVENT",
+          "config": {
+            "owner": "OWNER",
+            "repo": "REPO"
+          }
+        },
+        {
+          "slug": "GITHUB_ISSUE_ADDED_EVENT",
+          "config": {
+            "owner": "OWNER",
+            "repo": "REPO"
+          }
+        }
+      ]
+    },
+    "max_unattended_turns_per_day": 60
+  },
+  "channels": {
+    "terminal": true,
+    "outbox_file": "state/outbox.md",
+    "github_issue": null,
+    "imessage": {
+      "enabled": true,
+      "provider": "linq",
+      "allowed_senders": [],
+      "webhook_port": 8787
+    }
+  },
+  "policy": {
+    "blocked": [
+      "GITHUB_*DELETE*",
+      "GITHUB_MERGE_*",
+      "GITHUB_UPDATE_BRANCH_PROTECTION*",
+      "GITHUB_*_SECRET*",
+      "GITHUB_ADD_A_REPOSITORY_COLLABORATOR*",
+      "GITHUB_TRANSFER_*"
+    ],
+    "always_allow": [
+      "EXA_*",
+      "COMPOSIO_SEARCH_TOOLS"
+    ],
+    "read_patterns": [
+      "*_GET_*",
+      "*_LIST_*",
+      "*_SEARCH*",
+      "*_FIND_*",
+      "*_FETCH_*",
+      "*_READ_*",
+      "*_CHECK_*",
+      "*_COMPARE_*",
+      "*_DOWNLOAD_*"
+    ],
+    "present_allow": [
+      "DAYTONA_*"
+    ],
+    "approval_ttl_hours": 24
+  },
+  "session": {
+    "rotate_daily_at": "03:00",
+    "max_turns": 80
+  }
+}

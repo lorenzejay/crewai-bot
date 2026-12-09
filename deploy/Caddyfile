@@ -1,0 +1,15 @@
+# Public entry point. Caddy gets and renews the TLS certificate itself and
+# forwards exactly one path to the bot; everything else is a 404.
+{$BOT_DOMAIN} {
+	request_body {
+		max_size 1MB
+	}
+	header -Server
+
+	handle /linq {
+		reverse_proxy bot:8787
+	}
+	handle {
+		respond 404
+	}
+}

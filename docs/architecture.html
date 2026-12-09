@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>crewai-bot, end to end</title>
+<meta name="claude:search" content="An end-to-end explainer of a proactive CrewAI bot on Claude. A system map shows how terminal chat, iMessage texts via Linq, a 30-minute heartbeat, Composio triggers and a nightly memory job wake one conversational agent, which reaches Exa, GitHub and Daytona through Composio behind a permission gate. A sequence diagram follows one text from a phone through Linq, the signed webhook, the job queue, Claude, the gate and GitHub and back. Tables cover the ways a turn starts, the approval path for writes, permissions, the running processes and accounts, and a file map, in a white, black and concrete-grey monograph style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineer's monograph — exact, quiet, one loud mark.
+   IDEA: an architect's site plan: one large measured drawing, notes in the margins.
+   PICTURE: the full wake → turn → agent → gate → world loop, arrows labelled with what moves.
+   COLOUR and TYPE: white, black, concrete planes, safety yellow only on the permission gate; Hanken Grotesk.
+   LAYOUT: modest title top-left, the drawing across the full width, three ruled note sections below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecece8);--mute:light-dark(#5b5b57,#a3a39d);--plane:light-dark(#d8d8d4,#2c2c2a);--plane2:light-dark(#ececea,#232321);--rule:light-dark(#111111,#ecece8);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1340px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+h2{font-weight:500;font-size:24px;line-height:1.2;margin:0 0 14px}
+.lede{max-width:68ch;color:var(--mute);margin:0}
+figure{margin:28px 0 0}
+.draw{overflow-x:auto;border-top:1.5px solid var(--rule);border-bottom:1.5px solid var(--rule);padding:18px 0}
+.draw svg{display:block;width:100%;min-width:900px;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;max-width:80ch}
+svg text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:currentColor}
+.pl{fill:var(--plane)}.pl2{fill:var(--plane2)}.bx{fill:none;stroke:currentColor;stroke-width:1.4}
+.dash{stroke-dasharray:5 4}.ln{fill:none;stroke:currentColor;stroke-width:1.4}
+.t{font-size:13px;font-weight:700}.s{font-size:12px}.m{font-size:11.5px;fill:var(--mute)}.k{font-size:11px;font-weight:700;letter-spacing:.02em}
+.gate{fill:var(--y)}.gt{fill:#111}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,3vw,48px);border-top:1.5px solid var(--rule)}
+.cols>section{padding-top:22px}
+ol{margin:0;padding-left:1.3em}ol li{margin:0 0 9px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--plane);vertical-align:top}
+th{font-weight:700;font-size:13px}
+code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.tag{display:inline-block;background:var(--y);color:#111;font-weight:700;font-size:12px;padding:1px 7px;border-radius:3px}
+.note{font-size:14px;color:var(--mute);margin-top:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+  <h1>crewai-bot, end to end</h1>
+  <p class="lede">You, a 30-minute heartbeat, GitHub events and a nightly memory job can all wake the bot. Each wake-up becomes one turn of the same conversation with a CrewAI agent on Claude Sonnet 5.5. The agent reaches Exa, GitHub and Daytona through Composio, every action passes a permission gate enforced in code, and replies reach you in the terminal or as iMessages from the bot's own number.</p>
+
+  <figure>
+    <div class="draw">
+<svg viewBox="0 0 1200 720" role="img" aria-label="Chat, heartbeat, Composio triggers and the nightly dream feed one turn queue; each turn runs the CrewAI agent on Claude, whose Composio calls pass a permission gate before reaching Exa, GitHub and Daytona; writes are confirmed or queued for approval; replies go out through terminal, outbox, a GitHub issue and iMessage; Braintrust traces every turn.">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+
+  <!-- column labels -->
+  <text x="20" y="28" class="k">WAKE SOURCES</text>
+  <text x="290" y="28" class="k">TURN RUNNER</text>
+  <text x="510" y="28" class="k">AGENT</text>
+  <text x="820" y="28" class="k">PERMISSIONS</text>
+  <text x="1040" y="28" class="k">THE WORLD</text>
+
+  <!-- wake sources -->
+  <rect x="20" y="50" width="210" height="78" class="pl"/>
+  <text x="34" y="74" class="t">You, chatting</text>
+  <text x="34" y="94" class="s">terminal REPL · /approve · /apps</text>
+  <rect x="34" y="104" width="182" height="18" class="bx"/>
+  <text x="42" y="117" class="m">iMessage via Linq · "approve &lt;id&gt;"</text>
+
+  <rect x="20" y="150" width="210" height="64" class="pl"/>
+  <text x="34" y="174" class="t">Heartbeat</text>
+  <text x="34" y="194" class="s">every 30 min · HEARTBEAT.md</text>
+  <text x="34" y="208" class="m">quiet 23:00–07:00</text>
+
+  <rect x="20" y="236" width="210" height="64" class="pl"/>
+  <text x="34" y="260" class="t">Composio triggers</text>
+  <text x="34" y="280" class="s">new PR · new issue</text>
+  <text x="34" y="294" class="m">realtime, no webhook URL</text>
+
+  <rect x="20" y="322" width="210" height="64" class="pl"/>
+  <text x="34" y="346" class="t">Nightly dream</text>
+  <text x="34" y="366" class="s">03:00 · folds daily notes</text>
+  <text x="34" y="380" class="m">into MEMORY.md</text>
+
+  <!-- arrows into runner -->
+  <path d="M230 89 H262 V200 H286" class="ln" marker-end="url(#a)"/>
+  <path d="M230 182 H286" class="ln" marker-end="url(#a)"/>
+  <path d="M230 268 H286" class="ln" marker-end="url(#a)"/>
+  <path d="M230 354 H262 V300 H286" class="ln" marker-end="url(#a)"/>
+  <text x="238" y="82" class="m">attended / remote</text>
+  <text x="238" y="176" class="m">unattended</text>
+
+  <!-- runner -->
+  <rect x="290" y="150" width="170" height="180" class="bx"/>
+  <text x="304" y="176" class="t">Job queue</text>
+  <text x="304" y="196" class="s">your texts go first</text>
+  <line x1="304" y1="210" x2="446" y2="210" class="ln" opacity=".35"/>
+  <text x="304" y="232" class="t">One turn at a time</text>
+  <text x="304" y="252" class="s">TURN_LOCK + mode</text>
+  <text x="304" y="268" class="m">attended: y/N prompt</text>
+  <text x="304" y="283" class="m">remote: by text, queue</text>
+  <text x="304" y="298" class="m">unattended: queue</text>
+  <text x="304" y="314" class="m">python -m crewai_bot</text>
+
+  <path d="M460 240 H506" class="ln" marker-end="url(#a)"/>
+  <text x="464" y="232" class="m">handle_turn</text>
+
+  <!-- agent -->
+  <rect x="510" y="50" width="250" height="400" class="pl2"/>
+  <rect x="510" y="50" width="250" height="400" class="bx"/>
+  <text x="524" y="76" class="t">CrewAI conversational Agent</text>
+  <text x="524" y="96" class="s">Claude Sonnet 5.5 · agent.json</text>
+  <text x="524" y="112" class="m">one session: chat + background turns</text>
+
+  <rect x="524" y="126" width="222" height="80" class="pl"/>
+  <text x="536" y="146" class="k">ALWAYS LOADED</text>
+  <text x="536" y="166" class="s">SOUL.md · IDENTITY.md</text>
+  <text x="536" y="184" class="s">USER.md · MEMORY.md</text>
+  <text x="536" y="200" class="m">appended to the system prompt</text>
+
+  <rect x="524" y="218" width="222" height="70" class="pl"/>
+  <text x="536" y="238" class="k">SKILLS (LOADED ON DEMAND)</text>
+  <text x="536" y="258" class="s">github-triage · research-brief</text>
+  <text x="536" y="276" class="s">sandbox-verify</text>
+
+  <rect x="524" y="300" width="222" height="136" class="pl"/>
+  <text x="536" y="320" class="k">TOOLS</text>
+  <text x="536" y="342" class="s">composio_search</text>
+  <text x="536" y="360" class="s">composio_execute</text>
+  <text x="536" y="378" class="s">memory_note</text>
+  <text x="536" y="396" class="s">memory_search</text>
+  <text x="536" y="420" class="m">results ≤ 40k chars per call</text>
+
+  <!-- search: agent -> composio over the top -->
+  <path d="M746 342 H790 V64 H1036" class="ln" marker-end="url(#a)"/>
+  <text x="800" y="58" class="m">search: find tool + schema (no gate)</text>
+
+  <!-- execute: agent -> gate -->
+  <path d="M746 360 H800 V200 H816" class="ln" marker-end="url(#a)"/>
+  <text x="806" y="330" class="m">execute</text>
+
+  <!-- gate -->
+  <rect x="820" y="100" width="190" height="200" class="gate"/>
+  <text x="834" y="124" class="t gt" style="fill:#111">Permission gate</text>
+  <text x="834" y="142" class="m gt" style="fill:#333">policy.py · bot.json</text>
+  <text x="834" y="168" class="s" style="fill:#111">block  delete · merge · secrets</text>
+  <text x="834" y="190" class="s" style="fill:#111">allow  reads · Exa · Daytona*</text>
+  <text x="834" y="212" class="s" style="fill:#111">confirm  terminal write → y/N</text>
+  <text x="834" y="234" class="s" style="fill:#111">queue  any other write</text>
+  <text x="834" y="262" class="m" style="fill:#333">unknown tool = write</text>
+  <text x="834" y="282" class="m" style="fill:#333">*Daytona only while you're there</text>
+
+  <path d="M1010 190 H1036" class="ln" marker-end="url(#a)"/>
+  <text x="1012" y="182" class="m">allow</text>
+
+  <!-- composio -->
+  <rect x="1040" y="50" width="146" height="250" class="bx"/>
+  <text x="1052" y="76" class="t">Composio session</text>
+  <text x="1052" y="94" class="m">user: default</text>
+  <rect x="1052" y="108" width="122" height="44" class="pl"/>
+  <text x="1062" y="128" class="s">Exa</text><text x="1062" y="144" class="m">web search</text>
+  <rect x="1052" y="160" width="122" height="44" class="pl"/>
+  <text x="1062" y="180" class="s">GitHub</text><text x="1062" y="196" class="m">destructive off</text>
+  <rect x="1052" y="212" width="122" height="44" class="pl"/>
+  <text x="1062" y="232" class="s">Daytona</text><text x="1062" y="248" class="m">code runs here</text>
+  <text x="1052" y="282" class="m">only 3 toolkits</text>
+
+  <!-- triggers originate from composio (dashed return) -->
+  <path d="M1178 300 V612 H8 V268 H16" class="ln dash" marker-end="url(#a)"/>
+  <text x="790" y="606" class="m">PR / issue events from Composio</text>
+
+  <!-- queue for approval -->
+  <path d="M915 300 V476" class="ln" marker-end="url(#a)"/>
+  <text x="922" y="372" class="m">queue</text>
+  <rect x="820" y="480" width="190" height="96" class="bx"/>
+  <text x="834" y="504" class="t">Approvals</text>
+  <text x="834" y="524" class="s">state/approvals.json</text>
+  <text x="834" y="544" class="m">/approve id, or text "approve id"</text>
+  <text x="834" y="562" class="m">nothing ran yet</text>
+  <path d="M1010 528 H1150 V304" class="ln" marker-end="url(#a)"/>
+  <text x="1020" y="550" class="m">approved: the runner</text>
+  <text x="1020" y="564" class="m">runs it, not the model</text>
+
+  <!-- memory store -->
+  <path d="M746 387 H776 V512 H676 V536" class="ln" marker-end="url(#a)"/>
+  <rect x="510" y="540" width="250" height="56" class="pl"/>
+  <text x="524" y="562" class="t">memory/daily/YYYY-MM-DD.md</text>
+  <text x="524" y="582" class="m">keyword search · dream folds into MEMORY.md</text>
+  <text x="684" y="506" class="m">note / search</text>
+
+  <!-- replies to channels -->
+  <path d="M600 450 V476 H375 V492" class="ln" marker-end="url(#a)"/>
+  <text x="448" y="470" class="m">reply, or report if it matters</text>
+  <rect x="20" y="496" width="440" height="100" class="bx"/>
+  <text x="34" y="520" class="t">Channels</text>
+  <text x="34" y="542" class="s">terminal · state/outbox.md · GitHub "bot inbox" issue</text>
+  <rect x="34" y="554" width="160" height="22" class="bx"/>
+  <text x="44" y="569" class="m">iMessage, its own number</text>
+  <text x="210" y="569" class="m">HEARTBEAT_OK / NO_ACTION = stay quiet</text>
+
+  <!-- observability -->
+  <rect x="20" y="630" width="1166" height="66" class="bx dash"/>
+  <text x="34" y="654" class="t">Braintrust · project crewai-bot</text>
+  <text x="34" y="676" class="s">one trace per turn: turn:chat | imessage | heartbeat | event | approval, and dream  →  anthropic.chat spans with prompts and tokens  →  tool spans with policy_decision</text>
+</svg>
+    </div>
+    <figcaption>Every wake-up becomes one turn of a single conversation, so the bot remembers what it did on its own. Only the yellow gate decides whether an action reaches GitHub; dashed outlines observe, they do not act.</figcaption>
+  </figure>
+</div>
+
+
+<div class="band">
+  <h2>One text, end to end</h2>
+  <p class="lede">You text the bot "what PRs need my review?". This is every hop the message makes, in order, until the answer is back on your phone. A heartbeat or GitHub event follows the same path from step 6 on, without the first five hops.</p>
+  <figure>
+    <div class="draw">
+<svg viewBox="0 0 1200 640" role="img" aria-label="Sequence of one iMessage: the phone sends to Linq; Linq posts a signed webhook through the tunnel to the bot; the bot checks it, answers 200 at once and queues the text first in line; the runner starts a remote turn; Claude searches Composio for a tool, executes a GitHub read through the permission gate, gets results, and replies; the runner sends the reply to Linq, which delivers it to the phone; Braintrust records the turn.">
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+
+  <!-- lane heads -->
+  <rect x="20" y="20" width="120" height="44" class="pl"/><text x="80" y="40" class="t" text-anchor="middle">Your phone</text><text x="80" y="56" class="m" text-anchor="middle">iMessage</text>
+  <rect x="185" y="20" width="120" height="44" class="pl"/><text x="245" y="40" class="t" text-anchor="middle">Linq</text><text x="245" y="56" class="m" text-anchor="middle">bot's own number</text>
+  <rect x="355" y="20" width="120" height="44" class="pl"/><text x="415" y="40" class="t" text-anchor="middle">Webhook server</text><text x="415" y="56" class="m" text-anchor="middle">imessage.py :8787</text>
+  <rect x="525" y="20" width="120" height="44" class="pl"/><text x="585" y="40" class="t" text-anchor="middle">Queue + runner</text><text x="585" y="56" class="m" text-anchor="middle">proactive.py</text>
+  <rect x="695" y="20" width="120" height="44" class="pl"/><text x="755" y="40" class="t" text-anchor="middle">Agent</text><text x="755" y="56" class="m" text-anchor="middle">Claude Sonnet 5.5</text>
+  <rect x="860" y="20" width="120" height="44" class="gate"/><text x="920" y="40" class="t" text-anchor="middle" style="fill:#111">Gate</text><text x="920" y="56" class="m" text-anchor="middle" style="fill:#333">policy.py</text>
+  <rect x="1030" y="20" width="120" height="44" class="pl"/><text x="1090" y="40" class="t" text-anchor="middle">Composio</text><text x="1090" y="56" class="m" text-anchor="middle">3 apps</text>
+
+  <!-- lifelines -->
+  <g class="ln dash" opacity=".45">
+    <path d="M80 64 V560"/><path d="M245 64 V560"/><path d="M415 64 V560"/><path d="M585 64 V560"/><path d="M755 64 V560"/><path d="M920 64 V560"/><path d="M1090 64 V560"/>
+  </g>
+
+  <!-- 1 -->
+  <path d="M80 100 H241" class="ln" marker-end="url(#b)"/>
+  <text x="90" y="93" class="s">1  "PRs to review?"</text>
+  <!-- 2 -->
+  <path d="M245 136 H411" class="ln" marker-end="url(#b)"/>
+  <text x="255" y="129" class="s">2  signed POST, via Caddy</text>
+  <!-- 3 check box -->
+  <rect x="421" y="148" width="150" height="62" class="bx"/>
+  <text x="429" y="166" class="s">3  signature + ≤5 min</text>
+  <text x="429" y="182" class="s">duplicate? dropped</text>
+  <text x="429" y="198" class="s">not your number? dropped</text>
+  <!-- 4 -->
+  <path d="M415 230 H249" class="ln dash" marker-end="url(#b)"/>
+  <text x="255" y="223" class="m">4  200 OK right away</text>
+  <!-- 5 -->
+  <path d="M415 262 H581" class="ln" marker-end="url(#b)"/>
+  <text x="425" y="255" class="s">5  queued, first in line</text>
+  <!-- 6 -->
+  <path d="M585 296 H751" class="ln" marker-end="url(#b)"/>
+  <text x="595" y="289" class="s">6  turn, mode = remote</text>
+  <!-- 7 search -->
+  <path d="M755 330 H1086" class="ln" marker-end="url(#b)"/>
+  <text x="765" y="323" class="s">7  composio_search: find the tool + schema</text>
+  <!-- 8 execute to gate -->
+  <path d="M755 364 H916" class="ln" marker-end="url(#b)"/>
+  <text x="765" y="357" class="s">8  composio_execute</text>
+  <!-- 9 gate allow -->
+  <path d="M920 398 H1086" class="ln" marker-end="url(#b)"/>
+  <text x="930" y="391" class="s">9  allow: it's a read</text>
+  <!-- 10 results -->
+  <path d="M1090 432 H759" class="ln dash" marker-end="url(#b)"/>
+  <text x="935" y="425" class="m">10  PR list, ≤40k chars</text>
+  <!-- 11 reply -->
+  <path d="M755 466 H589" class="ln dash" marker-end="url(#b)"/>
+  <text x="600" y="459" class="m">11  short plain-text reply</text>
+  <!-- 12 send -->
+  <path d="M585 500 H249" class="ln" marker-end="url(#b)"/>
+  <text x="300" y="493" class="s">12  send to the same chat (markdown stripped)</text>
+  <!-- 13 deliver -->
+  <path d="M245 534 H84" class="ln" marker-end="url(#b)"/>
+  <text x="92" y="527" class="s">13  answer arrives</text>
+
+  <!-- braintrust -->
+  <rect x="525" y="576" width="625" height="44" class="bx dash"/>
+  <text x="539" y="597" class="t">Braintrust</text>
+  <text x="620" y="597" class="s">trace turn:imessage (steps 6–11): Claude calls, tool calls, gate decisions</text>
+</svg>
+    </div>
+    <figcaption>Steps 1–5 take well under a second and the webhook answers Linq before the agent starts, as Linq requires a reply within 10 seconds. Steps 6–11 are the agent loop and usually take 10–60 seconds. Had step 8 been a write, the gate would have queued it instead of step 9.</figcaption>
+  </figure>
+</div>
+
+<div class="band">
+  <div class="cols">
+    <section>
+      <h2>Every way a turn starts</h2>
+      <table class="stack">
+        <thead><tr><th>Source</th><th>Mode</th><th>Writes</th><th>Reply goes to</th></tr></thead>
+        <tbody>
+          <tr><td>You, in the terminal</td><td>attended</td><td>y/N prompt</td><td>terminal</td></tr>
+          <tr><td>You, by iMessage</td><td>remote</td><td>queued</td><td>the same iMessage chat</td></tr>
+          <tr><td>Heartbeat, every 30 min</td><td>unattended</td><td>queued</td><td>every channel, or silence on <code>HEARTBEAT_OK</code></td></tr>
+          <tr><td>GitHub event (trigger)</td><td>unattended</td><td>queued</td><td>every channel, or silence on <code>NO_ACTION</code></td></tr>
+          <tr><td>Dream, 03:00</td><td>unattended</td><td>none: it rewrites <code>MEMORY.md</code></td><td>log only</td></tr>
+        </tbody>
+      </table>
+      <p class="note">One worker runs one turn at a time, in this order: your texts, then events, then heartbeats, then the dream. A text that arrives mid-heartbeat waits for that turn to end.</p>
+    </section>
+    <section>
+      <h2>A write, from ask to done</h2>
+      <ol>
+        <li>You text "comment LGTM on PR 5719", or a heartbeat decides a label would help.</li>
+        <li>The agent calls <code>composio_execute</code> with <code>GITHUB_CREATE_AN_ISSUE_COMMENT</code>. It isn't a read, so the gate queues it in <code>state/approvals.json</code> with a short id. Nothing has run.</li>
+        <li>The agent tells you what it wants to do and the id.</li>
+        <li>You text <code>approve 3f9a1c</code> (or <code>deny</code>, or <code>/approve</code> in the terminal).</li>
+        <li>The runner, not the model, runs the saved call exactly as queued, then hands the result to the agent, which tells you what happened.</li>
+      </ol>
+      <p class="note">Because approving is a separate message handled by code, the model can't approve its own request. Blocked tools (delete, merge, secrets, branch protection) never reach the queue.</p>
+    </section>
+    <section>
+      <h2>Who decides what runs</h2>
+      <table class="stack">
+        <thead><tr><th>Decision</th><th>When</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag">block</span></td><td>Matches <code>policy.blocked</code></td><td>Delete repo, merge PR, edit secrets</td></tr>
+          <tr><td>allow</td><td>A read or Exa; Daytona while you're present</td><td>List PRs, web search, run tests while you chat</td></tr>
+          <tr><td>confirm</td><td>A write while you chat in the terminal</td><td>Comment on an issue: you answer y/N</td></tr>
+          <tr><td>queue</td><td>Any other write, and Daytona in background turns</td><td>Label a PR at the 2pm heartbeat: waits for your approval</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Composio adds its own limits underneath: only three toolkits, GitHub tools tagged destructive switched off, and its own sandbox disabled so code runs in Daytona.</p>
+    </section>
+  </div>
+</div>
+
+<div class="band">
+  <div class="cols">
+    <section>
+      <h2>Where it runs in production</h2>
+      <table class="stack">
+        <thead><tr><th>Piece</th><th>Where</th><th>Hardening</th></tr></thead>
+        <tbody>
+          <tr><td>Bot</td><td>container on one EC2 t4g.micro</td><td>non-root, read-only, no capabilities</td></tr>
+          <tr><td>HTTPS</td><td>Caddy, same instance</td><td>forwards only <code>/linq</code></td></tr>
+          <tr><td>Shell access</td><td>SSM Session Manager</td><td>no SSH, port 22 closed</td></tr>
+          <tr><td>Secrets</td><td>SSM Parameter Store</td><td>instance role only; in memory, not on disk</td></tr>
+          <tr><td>Deploys</td><td>GitHub Actions</td><td>OIDC role, this instance only</td></tr>
+          <tr><td>Bot memory</td><td>data volume on the instance</td><td>encrypted disk</td></tr>
+          <tr><td>Traces</td><td>Braintrust</td><td>every gate decision recorded</td></tr>
+        </tbody>
+      </table>
+      <p class="note">About $11 a month for the instance, IP and disk. Model, Daytona and Linq usage are billed by those services.</p>
+    </section>
+    <section>
+      <h2>Staying within bounds</h2>
+      <ol>
+        <li><b>A fresh conversation every day.</b> It starts from <code>MEMORY.md</code> and what the bot recently reported, so context and cost never grow without limit.</li>
+        <li><b>A daily cap on background turns.</b> A loop or a noisy repo pauses heartbeats instead of running up the bill; your texts still work.</li>
+        <li><b>Approvals expire after 24 hours.</b> An old request can't be approved after the world has moved on.</li>
+        <li><b>No code runs unattended.</b> Daytona is open while you're chatting or texting; in background turns, running code waits for you like any write.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>Where things live</h2>
+      <table class="stack">
+        <thead><tr><th>File</th><th>Holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>agent.json</code></td><td>Identity, model, tools, skills</td></tr>
+          <tr><td><code>bot.json</code></td><td>Schedule, triggers, channels, policy</td></tr>
+          <tr><td><code>crewai_bot/</code></td><td>Runner, gate, memory, channels, iMessage, tracing</td></tr>
+          <tr><td><code>tools/</code></td><td>The four tools the agent calls</td></tr>
+          <tr><td><code>memory/</code></td><td>Identity files, checklist, daily notes</td></tr>
+          <tr><td><code>state/</code></td><td>Session id, approvals, outbox, iMessage chat (gitignored)</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</div>
+
+<div class="band">
+  <div class="cols">
+    <section>
+      <h2>A heartbeat, step by step</h2>
+      <ol>
+        <li>The scheduler sees 30 minutes have passed outside quiet hours and queues a <code>heartbeat</code> job.</li>
+        <li>The worker takes the turn lock in <b>unattended</b> mode and sends the agent the checklist from <code>HEARTBEAT.md</code>, marked as coming from the scheduler.</li>
+        <li>The agent checks <code>memory_search</code> for what it already reported, then uses <code>composio_search</code> to find GitHub tools and <code>composio_execute</code> to read PRs, reviews and CI.</li>
+        <li>Reads pass the gate. Any write it tries, such as a comment, is queued in <code>approvals.json</code> instead of running.</li>
+        <li>It notes what it reported with <code>memory_note</code>, then replies <code>HEARTBEAT_OK</code> (silence) or a short report that goes to every channel.</li>
+        <li>Braintrust receives the trace: the turn, each Claude call with tokens, and each tool call with its gate decision.</li>
+      </ol>
+    </section>
+  </div>
+</div>
+</body>
+</html>
