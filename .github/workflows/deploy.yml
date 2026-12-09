@@ -90,13 +90,15 @@ jobs:
           env_file=/etc/crewai-bot/runtime.env
           prev=$(sed -n 's/^BOT_IMAGE=//p' "$env_file")
           docker pull "$IMAGE"
-          restarts_before=$(systemctl show -p NRestarts --value crewai-bot)
           sed -i "s#^BOT_IMAGE=.*#BOT_IMAGE=$IMAGE#" "$env_file"
           systemctl restart crewai-bot
-          sleep 45
-          if systemctl is-active --quiet crewai-bot \
-             && [ "$(docker inspect -f '{{.State.Running}}' crewai-bot 2>/dev/null)" = true ] \
-             && [ "$(systemctl show -p NRestarts --value crewai-bot)" = "$restarts_before" ]; then
+          # systemd recreates the container on every restart, so the same
+          # container id 35 s apart means the new image stayed up.
+          sleep 10
+          first=$(docker inspect -f '{{.Id}}' crewai-bot 2>/dev/null || true)
+          sleep 35
+          if [ -n "$first" ] && systemctl is-active --quiet crewai-bot \
+             && [ "$(docker inspect -f '{{.Id}} {{.State.Running}} {{.Config.Image}}' crewai-bot 2>/dev/null)" = "$first true $IMAGE" ]; then
             echo "deployed $IMAGE"
             docker image prune -af --filter "until=168h" >/dev/null || true
           else

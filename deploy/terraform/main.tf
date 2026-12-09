@@ -162,7 +162,11 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
-  github_oidc_arn = "arn:${local.arn}:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com"
+  # Repos using GitHub's immutable subject send repo:owner@ID/repo@ID; older
+  # ones send repo:owner/repo. `gh api repos/OWNER/REPO/actions/oidc/customization/sub`
+  # shows which (sub_claim_prefix).
+  github_sub_prefix = var.github_subject_prefix != "" ? var.github_subject_prefix : "repo:${var.github_repo}"
+  github_oidc_arn   = "arn:${local.arn}:iam::${local.account}:oidc-provider/token.actions.githubusercontent.com"
 }
 
 resource "aws_iam_role" "deploy" {
@@ -178,7 +182,7 @@ resource "aws_iam_role" "deploy" {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           # Only the main branch of this one repo can deploy.
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "${local.github_sub_prefix}:ref:refs/heads/main"
         }
       }
     }]

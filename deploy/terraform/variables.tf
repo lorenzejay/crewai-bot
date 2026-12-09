@@ -43,6 +43,12 @@ variable "github_repo" {
   default     = ""
 }
 
+variable "github_subject_prefix" {
+  description = "OIDC subject prefix GitHub sends for the repo, e.g. repo:owner@123/repo@456 (immutable subject). Empty: repo:<github_repo>."
+  type        = string
+  default     = ""
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the GitHub OIDC provider. Set false if your account already has one."
   type        = bool
