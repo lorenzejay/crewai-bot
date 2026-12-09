@@ -315,7 +315,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="k" x="306" y="42">AWS ACCOUNT</text>
         <rect class="bx" x="310" y="56" width="530" height="210" rx="8"/>
         <text class="t" x="326" y="80">EC2 t4g.micro · Amazon Linux 2023</text>
-        <text class="s" x="326" y="98">in: 80/443 only · IMDSv2 · encrypted disk · daily OS fixes</text>
+        <text class="s" x="326" y="98">in: 80/443 · IMDSv2 (bot only) · encrypted · daily snapshots</text>
         <rect class="in" x="330" y="116" width="160" height="56" rx="5"/><text class="t" x="344" y="140">Caddy</text><text class="s" x="344" y="160">TLS, /linq only</text>
         <rect class="gate" x="540" y="116" width="170" height="56" rx="5"/><text class="t w" x="554" y="140">bot container</text><text class="s" x="554" y="160" style="fill:#fff">non-root, read-only</text>
         <rect class="in" x="330" y="196" width="160" height="52" rx="5"/><text class="t" x="344" y="218">/data volume</text><text class="s" x="344" y="236">memory and state</text>
@@ -410,7 +410,7 @@ const lim=[
 document.getElementById("lim").innerHTML=lim.map(r=>`<tr><td>${esc(r[0])}</td><td style="text-align:right;white-space:nowrap">${esc(r[1])}</td></tr>`).join("");
 const gaps=[
  ["One instance, no failover.","A reboot or deploy drops the turn in flight and anything waiting in the in-memory queue. The thread itself is restored from SQLite."],
- ["No backups of /data.","Memory and state sit on one EBS volume with no snapshot schedule yet."],
+ ["Backups are daily, not continuous.","The disk is snapshotted once a day and kept 7 days; up to a day of memory and history can be lost."],
  ["Tests are thin.","CI checks imports, dependencies, secrets, Terraform and the image. There are no unit tests of the gate or the scheduler yet."],
  ["GitHub triggers aren't pointed at a repo.","bot.json still has OWNER/REPO placeholders."],
  ["The Linq number is a sandbox.","It expires on Dec 15 unless upgraded."]

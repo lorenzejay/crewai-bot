@@ -21,6 +21,8 @@ the disk cover losing the server itself. Rows older than ``retention_days``
 from __future__ import annotations
 
 import logging
+import os
+import re
 import sqlite3
 import threading
 from contextlib import closing
@@ -64,6 +66,11 @@ def _connect() -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode=WAL")  # readers never block the writer
         conn.executescript(_SCHEMA)
         conn.commit()
+        # Owner-only, including files created before the bot set its umask.
+        for suffix in ("", "-wal", "-shm"):
+            path = f"{_db_path()}{suffix}"
+            if os.path.exists(path):
+                os.chmod(path, 0o600)
         _ready = True
     return conn
 
@@ -114,6 +121,9 @@ def transcript(*, limit: int = 40, hours: int = 36, chars: int = 12_000) -> str:
     for msg in reversed(recent(limit=limit, hours=hours)):
         who = "User" if msg["role"] == "user" else "You"
         text = msg["text"] if len(msg["text"]) <= 1_500 else msg["text"][:1_500] + " …"
+        # The record is wrapped in <conversation_record> tags; quoted text must
+        # not be able to close them.
+        text = re.sub(r"</?\s*conversation_record", "[conversation_record", text, flags=re.IGNORECASE)
         line = f"[{msg['ts'][5:16].replace('T', ' ')} · {msg['thread']}] {who}: {text}"
         if used + len(line) > chars:
             break

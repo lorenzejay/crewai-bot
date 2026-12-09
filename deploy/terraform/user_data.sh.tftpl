@@ -6,7 +6,27 @@ set -euo pipefail
 
 dnf -y install docker
 systemctl enable --now docker
-docker network inspect crewai >/dev/null 2>&1 || docker network create crewai
+# Fixed subnet so the bot has a known address for the metadata-service rule below.
+docker network inspect crewai >/dev/null 2>&1 || docker network create --subnet 172.30.0.0/24 crewai
+
+# No SSH at all: port 22 is closed, but the daemon shouldn't run either.
+# Shell access is SSM Session Manager.
+systemctl disable --now sshd || true
+dnf -y remove ec2-instance-connect || true
+
+# Only the bot container may reach the instance metadata service (and so the
+# instance role's credentials, which can read the bot's secrets). Caddy faces
+# the internet and must not. Runs before both containers start.
+cat > /usr/local/sbin/crewai-imds-guard <<'SH'
+#!/bin/sh
+set -e
+iptables -N DOCKER-USER 2>/dev/null || true
+iptables -C DOCKER-USER -d 169.254.169.254 -j DROP 2>/dev/null \
+  || iptables -I DOCKER-USER -d 169.254.169.254 -j DROP
+iptables -C DOCKER-USER -s 172.30.0.10 -d 169.254.169.254 -j RETURN 2>/dev/null \
+  || iptables -I DOCKER-USER -s 172.30.0.10 -d 169.254.169.254 -j RETURN
+SH
+chmod 0755 /usr/local/sbin/crewai-imds-guard
 
 # 1 GB swap: headroom on a 1 GB instance during long turns.
 if [ ! -f /swapfile ]; then
@@ -39,9 +59,10 @@ Restart=always
 RestartSec=10
 # The first pull of the image can take longer than systemd's 90 s default.
 TimeoutStartSec=600
+ExecStartPre=/usr/local/sbin/crewai-imds-guard
 ExecStartPre=-/usr/bin/docker rm -f crewai-bot
 ExecStartPre=/usr/bin/docker pull $${BOT_IMAGE}
-ExecStart=/usr/bin/docker run --name crewai-bot --network crewai --network-alias bot \
+ExecStart=/usr/bin/docker run --name crewai-bot --network crewai --ip 172.30.0.10 --network-alias bot \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --memory 768m --pids-limit 256 --log-opt max-size=10m --log-opt max-file=5 \
   -v crewai-bot-data:/data \
@@ -63,11 +84,13 @@ Requires=docker.service
 EnvironmentFile=/etc/crewai-bot/runtime.env
 Restart=always
 RestartSec=10
+ExecStartPre=/usr/local/sbin/crewai-imds-guard
 ExecStartPre=-/usr/bin/docker rm -f caddy
 ExecStart=/usr/bin/docker run --name caddy --network crewai -p 80:80 -p 443:443 \
   --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges:true \
   -v /etc/crewai-bot/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy-data:/data -v caddy-config:/config \
-  -e BOT_DOMAIN=$${BOT_DOMAIN} caddy:2
+  -e BOT_DOMAIN=$${BOT_DOMAIN} \
+  caddy:2@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
 ExecStop=/usr/bin/docker stop caddy
 
 [Install]

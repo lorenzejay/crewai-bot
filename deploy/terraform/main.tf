@@ -7,8 +7,12 @@
 #   /linq to the bot; the bot verifies every webhook's signature.
 # - Secrets: SecureString parameters under var.ssm_prefix, readable only by
 #   this instance's role, loaded into the bot's memory at start. Not on disk.
-# - IMDSv2 required (hop limit 2 so the container can reach it, nothing more).
-# - Encrypted root volume. Daily security updates from the OS.
+# - IMDSv2 required (hop limit 2 so the container can reach it). A firewall
+#   rule lets only the bot's container reach it; Caddy cannot.
+# - The instance role has a minimal Session Manager policy, not AWS's managed
+#   AmazonSSMManagedInstanceCore, which can read every parameter in the account.
+# - Encrypted root volume, snapshotted daily (kept 7 days). Daily OS security
+#   updates. sshd is disabled.
 # - Deploys: GitHub Actions assumes a role via OIDC (no stored AWS keys) that
 #   can only send Run Command to this one instance.
 
@@ -78,9 +82,57 @@ resource "aws_iam_role" "instance" {
 }
 
 # Session Manager shell + Run Command (used by deploys). No SSH needed.
-resource "aws_iam_role_policy_attachment" "ssm_core" {
-  role       = aws_iam_role.instance.name
-  policy_arn = "arn:${local.arn}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+# AmazonSSMManagedInstanceCore minus ssm:GetParameter(s): the managed policy
+# grants those on every parameter in the account.
+resource "aws_iam_role_policy" "ssm_agent" {
+  name = "ssm-agent"
+  role = aws_iam_role.instance.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "ssm:DescribeAssociation",
+          "ssm:GetDeployablePatchSnapshotForInstance",
+          "ssm:GetDocument",
+          "ssm:DescribeDocument",
+          "ssm:GetManifest",
+          "ssm:ListAssociations",
+          "ssm:ListInstanceAssociations",
+          "ssm:PutInventory",
+          "ssm:PutComplianceItems",
+          "ssm:PutConfigurePackageResult",
+          "ssm:UpdateAssociationStatus",
+          "ssm:UpdateInstanceAssociationStatus",
+          "ssm:UpdateInstanceInformation",
+        ]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ssmmessages:CreateControlChannel",
+          "ssmmessages:CreateDataChannel",
+          "ssmmessages:OpenControlChannel",
+          "ssmmessages:OpenDataChannel",
+        ]
+        Resource = "*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "ec2messages:AcknowledgeMessage",
+          "ec2messages:DeleteMessage",
+          "ec2messages:FailMessage",
+          "ec2messages:GetEndpoint",
+          "ec2messages:GetMessages",
+          "ec2messages:SendReply",
+        ]
+        Resource = "*"
+      },
+    ]
+  })
 }
 
 # Read only this bot's secrets.
@@ -128,6 +180,7 @@ resource "aws_instance" "bot" {
     volume_type = "gp3"
     volume_size = 20
     encrypted   = true
+    tags        = { Name = var.name, Snapshots = var.name }
   }
 
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
@@ -144,6 +197,49 @@ resource "aws_instance" "bot" {
     # A newer AMI or edited bootstrap must not silently replace the instance
     # (and its data volume). Replace deliberately with -replace.
     ignore_changes = [ami, user_data]
+  }
+}
+
+# --- daily snapshots of the disk (memory, history, approvals) ------------------------
+
+resource "aws_iam_role" "dlm" {
+  name = "${var.name}-snapshots"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "dlm.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "dlm" {
+  role       = aws_iam_role.dlm.name
+  policy_arn = "arn:${local.arn}:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole"
+}
+
+resource "aws_dlm_lifecycle_policy" "daily" {
+  description        = "${var.name} daily disk snapshots kept 7 days"
+  execution_role_arn = aws_iam_role.dlm.arn
+  state              = "ENABLED"
+
+  policy_details {
+    resource_types = ["VOLUME"]
+    target_tags    = { Snapshots = var.name }
+
+    schedule {
+      name = "daily"
+      create_rule {
+        interval      = 24
+        interval_unit = "HOURS"
+        times         = ["09:00"] # UTC; quiet hours in the US
+      }
+      retain_rule {
+        count = 7
+      }
+      copy_tags = true
+    }
   }
 }
 
