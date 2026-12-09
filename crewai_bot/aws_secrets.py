@@ -37,7 +37,11 @@ def load() -> int:
         return 0
     import boto3  # installed with the `aws` extra (the Docker image has it)
 
-    client = boto3.client("ssm")
+    # boto3 reads AWS_DEFAULT_REGION but not AWS_REGION, so pass it explicitly.
+    region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
+    if not region:
+        raise RuntimeError("SSM_PARAMETER_PREFIX is set but AWS_REGION is not")
+    client = boto3.client("ssm", region_name=region)
     loaded = 0
     for page in client.get_paginator("get_parameters_by_path").paginate(
         Path=prefix, WithDecryption=True, Recursive=False
