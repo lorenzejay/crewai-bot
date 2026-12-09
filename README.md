@@ -118,6 +118,9 @@ Set `BRAINTRUST_API_KEY` and every turn becomes a trace in the Braintrust projec
 `turn:approval`, `dream`. Each holds the Claude calls (prompts, tokens) and the
 tool calls with `bot.policy_decision`, an audit trail of everything the bot tried.
 
+Set `CREWAI_AMP_PAT` (a personal access token from CrewAI AMP) and CrewAI also
+traces every agent turn to your AMP account. Either one, both or neither can be on.
+
 ## Layout
 
 ```text

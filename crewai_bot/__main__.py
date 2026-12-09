@@ -103,6 +103,7 @@ def main() -> None:
 
     cfg = load_config()
     tracing = observability.setup()
+    amp_tracing = observability.setup_amp()
     channels.build(cfg, interactive=not args.daemon)
     session = Session(cfg)
     agent = session.agent  # its LLM also runs the nightly dream
@@ -153,6 +154,7 @@ def main() -> None:
         )
         + (" · iMessage on" if imessage_conf.get("enabled") else "")
         + (" · tracing to Braintrust" if tracing else "")
+        + (" · tracing to CrewAI AMP" if amp_tracing else "")
     )
     print(HELP)
     try:

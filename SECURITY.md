@@ -26,7 +26,9 @@ vulnerability) rather than a public issue. We aim to reply within three working 
 ## What you should do when deploying
 
 1. Create **new** keys for the deployment (Anthropic with a spend limit, a
-   Composio project key, Linq, Braintrust). Do not reuse your laptop's.
+   Composio project key, Linq, Braintrust, CrewAI AMP). Do not reuse your laptop's.
+   Both tracing services receive prompts and replies, including memory and
+   message text: leave their keys unset if that's not acceptable.
 2. Connect GitHub in Composio with the **narrowest scopes** that cover what you
    want the bot to do.
 3. Turn on billing alerts for the model provider.

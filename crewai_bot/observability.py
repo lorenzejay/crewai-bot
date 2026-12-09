@@ -1,4 +1,4 @@
-"""Braintrust tracing over OpenTelemetry.
+"""Tracing: Braintrust over OpenTelemetry, plus CrewAI AMP (see ``setup_amp``).
 
 Off unless BRAINTRUST_API_KEY is set. Traces go to the Braintrust project named
 by BRAINTRUST_PARENT (default ``project_name:crewai-bot``).
@@ -58,6 +58,22 @@ def setup() -> bool:
 
     _tracer = trace.get_tracer("crewai_bot")
     return True
+
+
+def setup_amp() -> bool:
+    """Send CrewAI's own execution traces to CrewAI AMP. Returns True when on.
+
+    Off unless a personal access token is set: ``CREWAI_AMP_PAT`` (this bot's
+    name for it) or ``CREWAI_USER_PAT`` (CrewAI's). CrewAI then traces every
+    ``Agent`` turn itself, authenticated with the token, alongside Braintrust.
+    ``CREWAI_TRACING_ENABLED=false`` still turns it off.
+    """
+    token = os.environ.get("CREWAI_USER_PAT") or os.environ.get("CREWAI_AMP_PAT")
+    if not token:
+        return False
+    os.environ["CREWAI_USER_PAT"] = token
+    os.environ.setdefault("CREWAI_TRACING_ENABLED", "true")
+    return os.environ["CREWAI_TRACING_ENABLED"].lower() not in ("false", "0")
 
 
 def _instrument_model_sdk(provider: Any) -> None:
