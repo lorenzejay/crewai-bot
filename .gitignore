@@ -27,3 +27,5 @@ deploy/terraform/.terraform.lock.hcl.bak
 # Local tooling
 .DS_Store
 .ruff_cache/
+*.tfplan
+tfplan
