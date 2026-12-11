@@ -1,7 +1,8 @@
 """Tracing: Braintrust over OpenTelemetry, plus CrewAI AMP (see ``setup_amp``).
 
 Off unless BRAINTRUST_API_KEY is set. Traces go to the Braintrust project named
-by BRAINTRUST_PARENT (default ``project_name:crewai-bot``).
+by BRAINTRUST_PARENT (default ``project_name:crewai-bot`` in prod,
+``project_name:crewai-bot-dev`` in dev).
 
 What gets traced:
 - one root span per turn: ``turn:chat``, ``turn:heartbeat``, ``turn:event``,
@@ -44,7 +45,12 @@ def setup() -> bool:
         log.warning("Braintrust tracing unavailable: %s", exc)
         return False
 
-    os.environ.setdefault("BRAINTRUST_PARENT", "project_name:crewai-bot")
+    from crewai_bot.config import IS_PROD
+
+    # Dev traces go to their own project so they never mix with production's.
+    os.environ.setdefault(
+        "BRAINTRUST_PARENT", "project_name:crewai-bot" if IS_PROD else "project_name:crewai-bot-dev"
+    )
     # Record prompt and completion text on model spans, not just metadata.
     os.environ.setdefault("TRACELOOP_TRACE_CONTENT", "true")
 

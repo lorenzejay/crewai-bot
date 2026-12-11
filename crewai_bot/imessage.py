@@ -91,16 +91,21 @@ class IMessageChannel:
     name = "imessage"
 
     def __init__(self, conf: dict[str, Any]) -> None:
-        if not conf.get("to"):
+        self.dry_run = bool(conf.get("dry_run"))
+        if not conf.get("to") and not self.dry_run:
             raise RuntimeError("iMessage is on but LINQ_OWNER_NUMBER is not set")
-        self.to = conf["to"]
-        self.client = LinqClient(os.environ["LINQ_API_KEY"])
+        self.to = conf.get("to", "")
+        self.client = None if self.dry_run else LinqClient(os.environ["LINQ_API_KEY"])
         self._chat_id = _load_state().get("chat_id")
 
     def notify(self, text: str, *, title: str) -> None:
         self.reply(f"{title}\n\n{text}")
 
     def reply(self, text: str, chat_id: str | None = None) -> None:
+        if self.client is None:  # dev: show what would have been texted
+            print(f"\n\033[1;36m[iMessage dry-run]\033[0m {plain(text)}\n", flush=True)
+            log.info("iMessage dry-run: %d chars not sent", len(text))
+            return
         chat_id = chat_id or self._chat_id
         new_id = self.client.send(plain(text), chat_id=chat_id, to=self.to)
         if new_id and new_id != self._chat_id:

@@ -46,13 +46,33 @@ Daytona connected.
 ```sh
 cp .env.example .env        # fill in the keys; never commit .env
 uv sync
-uv run python -m crewai_bot             # chat + proactive (default)
-uv run python -m crewai_bot --daemon    # proactive only
+uv run python -m crewai_bot             # chat (+ webhook, in dry-run)
+uv run python -m crewai_bot --daemon    # no chat prompt
+uv run pytest                           # unit tests: no keys, no network
 ```
 
-Then fill in `memory/USER.md` (who you are, which repos matter) and adjust
-`memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
+Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
+`.data/memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
 `REPO` in `bot.json` → `proactive.triggers`.
+
+### Environments
+
+`CREWAI_BOT_ENV` is `dev` by default; only the server sets `prod`.
+
+| | dev (your laptop) | prod (the server) |
+|---|---|---|
+| Settings | `bot.json` with `bot.dev.json` layered over it | `bot.json` |
+| Data | `.data/` (gitignored) | `/data` volume |
+| Secrets | `.env` | SSM Parameter Store |
+| Daily brief, dream, triggers | off; run them with `/heartbeat`, `/dream` | on |
+| iMessage | dry-run: replies are printed, never sent | Linq |
+| Braintrust project | `crewai-bot-dev` | `crewai-bot` |
+
+Dev still uses your real Composio connections, so it reads real GitHub; writes
+still ask you first. To test the iMessage path without Linq, run the bot and send
+it a signed fake text: `uv run python scripts/fake_imessage.py "what's pending?"`.
+A server with `SSM_PARAMETER_PREFIX` set refuses to start as dev, so a missing
+`CREWAI_BOT_ENV=prod` fails the deploy (and rolls it back) instead of going quiet.
 
 Chat commands: `/apps`, `/connect <app>`, `/approvals`, `/approve <id>`,
 `/deny <id>`, `/heartbeat`, `/dream`, `/remember <text>`, `/quit`.
@@ -129,13 +149,17 @@ traces every agent turn to your AMP account. Either one, both or neither can be 
 ```text
 agent.json        the Agent: role, model, tools, skills
 bot.json          schedule, triggers, channels, permission policy
+bot.dev.json      dev overrides (no schedules, iMessage dry-run); not in the image
 crewai_bot/       runtime: runner, gate, memory, channels, iMessage, tracing
 tools/            the four tools the agent calls
 skills/           github-triage, research-brief, sandbox-verify
 memory/           templates for identity and memory (copied to the data dir)
 deploy/           Caddyfile, Compose, Terraform, secrets script
+tests/            unit tests (gate, webhook signatures, schedule, history, config)
+scripts/          fake_imessage.py: signed test texts for a local bot
 Dockerfile        non-root, read-only image; no secrets inside
 ```
 
-Data the bot writes (memory, approvals, outbox) lives in `CREWAI_BOT_DATA`
-(`/data` in the container, the repo folder locally) and is never committed.
+Data the bot writes (memory, history, approvals, outbox) lives in `CREWAI_BOT_DATA`
+(`/data` in the container, `.data/` locally) and is never committed or copied
+into the image.

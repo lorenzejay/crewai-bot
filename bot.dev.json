@@ -1,0 +1,12 @@
+{
+  "_comment": "Layered over bot.json when CREWAI_BOT_ENV=dev (the default). Production ignores this file.",
+  "channels": {
+    "imessage": { "enabled": true, "dry_run": true }
+  },
+  "proactive": {
+    "heartbeat": { "enabled": false },
+    "dream": { "enabled": false },
+    "triggers": { "enabled": false },
+    "max_unattended_turns_per_day": 20
+  }
+}

@@ -34,6 +34,8 @@ jobs:
         run: uv sync --frozen --extra aws
       - name: Import every module
         run: uv run python -c "import crewai_bot.__main__, crewai_bot.imessage, crewai_bot.aws_secrets, tools.composio_execute"
+      - name: Unit tests
+        run: uv run pytest -q
       - name: Audit dependencies for known vulnerabilities
         run: |
           uv export --frozen --no-dev --extra aws --no-hashes -o requirements.txt

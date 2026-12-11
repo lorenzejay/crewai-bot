@@ -1,8 +1,14 @@
 """Bot settings from ``bot.json`` at the project root, and where data lives.
 
+Environment: ``CREWAI_BOT_ENV`` is ``dev`` (the default: your laptop) or
+``prod`` (set only on the server). In dev, ``bot.dev.json`` is layered over
+``bot.json``: no schedules or triggers, and iMessage in dry-run (replies are
+printed, never sent).
+
 Code and templates live in ROOT (the repo, or the image). Everything the bot
-writes lives in DATA_DIR (``CREWAI_BOT_DATA``; defaults to ROOT for local runs,
-``/data`` in the container, a mounted volume):
+writes lives in DATA_DIR (``CREWAI_BOT_DATA``; defaults to ``ROOT/.data``,
+gitignored, so local runs never edit the tracked templates; ``/data`` in the
+container, a mounted volume):
 
 - ``DATA_DIR/memory``: identity files, MEMORY.md, daily notes. Seeded from the
   templates in ``ROOT/memory`` on first start, then never overwritten.
@@ -19,8 +25,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
+
 ROOT = Path(os.environ.get("CREWAI_BOT_HOME") or Path(__file__).resolve().parents[1])
-DATA_DIR = Path(os.environ.get("CREWAI_BOT_DATA") or ROOT)
+# Read .env now: the environment and data dir below are fixed at import time.
+load_dotenv(ROOT / ".env")
+
+ENV = (os.environ.get("CREWAI_BOT_ENV") or "dev").strip().lower()
+if ENV not in ("dev", "prod"):
+    raise RuntimeError(f"CREWAI_BOT_ENV must be 'dev' or 'prod', not {ENV!r}")
+IS_PROD = ENV == "prod"
+
+DATA_DIR = Path(os.environ.get("CREWAI_BOT_DATA") or ROOT / ".data")
 STATE_DIR = DATA_DIR / "state"
 MEMORY_DIR = DATA_DIR / "memory"
 
@@ -77,7 +93,11 @@ class BotConfig:
         set; the owner's number comes from the environment, never the repo."""
         conf = dict(self.channels.get("imessage") or {})
         conf["to"] = os.environ.get("LINQ_OWNER_NUMBER") or conf.get("to") or ""
-        conf["enabled"] = bool(conf.get("enabled")) and bool(os.environ.get("LINQ_API_KEY"))
+        # Dry-run (dev) needs no API key: nothing is sent.
+        conf["dry_run"] = bool(conf.get("dry_run"))
+        conf["enabled"] = bool(conf.get("enabled")) and (
+            conf["dry_run"] or bool(os.environ.get("LINQ_API_KEY"))
+        )
         return conf
 
     @property
@@ -89,13 +109,39 @@ class BotConfig:
         return self.raw.get("policy", {})
 
 
+def check_environment() -> None:
+    """Refuse to start a production box as dev (it would run with iMessage in
+    dry-run and no schedules). Deploys then roll back instead of going quiet."""
+    if not IS_PROD and os.environ.get("SSM_PARAMETER_PREFIX"):
+        raise SystemExit(
+            "SSM_PARAMETER_PREFIX is set but CREWAI_BOT_ENV is not 'prod'. "
+            "Set CREWAI_BOT_ENV=prod on the server."
+        )
+
+
+def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    out = dict(base)
+    for key, value in over.items():
+        out[key] = (
+            _merge(out[key], value)
+            if isinstance(value, dict) and isinstance(out.get(key), dict)
+            else value
+        )
+    return out
+
+
 _config: BotConfig | None = None
 
 
 def load_config(path: Path | None = None) -> BotConfig:
+    """bot.json, with bot.<env>.json layered over it when that file exists."""
     global _config
     if _config is None or path is not None:
         cfg_path = path or ROOT / "bot.json"
-        _config = BotConfig(raw=json.loads(cfg_path.read_text()))
+        raw = json.loads(cfg_path.read_text())
+        overlay = cfg_path.with_name(f"bot.{ENV}.json")
+        if overlay.exists():
+            raw = _merge(raw, json.loads(overlay.read_text()))
+        _config = BotConfig(raw=raw)
         ensure_data_dirs()
     return _config

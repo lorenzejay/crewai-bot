@@ -5,6 +5,7 @@ services:
     image: ${BOT_IMAGE:?set BOT_IMAGE}
     restart: unless-stopped
     environment:
+      CREWAI_BOT_ENV: prod
       SSM_PARAMETER_PREFIX: ${SSM_PARAMETER_PREFIX:-/crewai-bot/}
       AWS_REGION: ${AWS_REGION:?set AWS_REGION}
     volumes:

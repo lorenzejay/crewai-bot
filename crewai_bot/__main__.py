@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
 
-from crewai_bot.config import DATA_DIR, ROOT, load_config
+from crewai_bot.config import DATA_DIR, ENV, ROOT, check_environment, load_config
 
 HELP = (
     "Commands: /apps  /connect <app>  /approvals  /approve <id>  /deny <id>  "
@@ -113,6 +113,7 @@ def main() -> None:
     # are readable by its own user only.
     os.umask(0o077)
     load_dotenv(ROOT / ".env")
+    check_environment()
     from crewai_bot import aws_secrets
 
     aws_secrets.load()  # production: from AWS SSM Parameter Store, if configured
@@ -150,7 +151,7 @@ def main() -> None:
 
     def run_turn(message: str, mode: str, kind: str = "chat") -> str:
         with turn(mode), observability.span(  # type: ignore[arg-type]
-            f"turn:{kind}", input=message, mode=mode, user_id=cfg.user_id
+            f"turn:{kind}", input=message, mode=mode, user_id=cfg.user_id, env=ENV
         ) as sp:
             if session.due():
                 session.rotate()
@@ -174,7 +175,7 @@ def main() -> None:
         start_webhook_server(imessage_conf, lambda msg: engine.enqueue("imessage", msg))
 
     if args.daemon:
-        print(f"crewai-bot running proactively as Composio user '{cfg.user_id}'. Ctrl+C to stop.")
+        print(f"crewai-bot [{ENV}] running proactively as Composio user '{cfg.user_id}'. Ctrl+C to stop.")
         stop = threading.Event()
         signal.signal(signal.SIGTERM, lambda *_: stop.set())
         try:
@@ -186,7 +187,7 @@ def main() -> None:
 
     hb = cfg.heartbeat
     print(
-        f"crewai-bot · Composio user '{cfg.user_id}' · "
+        f"crewai-bot [{ENV}] · Composio user '{cfg.user_id}' · "
         + (
             (
                 f"daily brief at {', '.join([hb['at']] if isinstance(hb['at'], str) else hb['at'])}"
@@ -196,7 +197,11 @@ def main() -> None:
             if not args.no_proactive and hb.get("enabled", True)
             else "proactive off"
         )
-        + (" · iMessage on" if imessage_conf.get("enabled") else "")
+        + (
+            (" · iMessage dry-run" if imessage_conf.get("dry_run") else " · iMessage on")
+            if imessage_conf.get("enabled")
+            else ""
+        )
         + (" · tracing to Braintrust" if tracing else "")
         + (" · tracing to CrewAI AMP" if amp_tracing else "")
     )

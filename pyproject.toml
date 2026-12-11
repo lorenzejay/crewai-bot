@@ -30,3 +30,8 @@ only-include = ["agent.json", "bot.json", "crewai_bot", "tools", "skills", "memo
 [tool.crewai]
 type = "agent"
 definition = "agent.json"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

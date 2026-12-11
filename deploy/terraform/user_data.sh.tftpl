@@ -67,7 +67,7 @@ ExecStart=/usr/bin/docker run --name crewai-bot --network crewai --ip 172.30.0.1
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --memory 768m --pids-limit 256 --log-opt max-size=10m --log-opt max-file=5 \
   -v crewai-bot-data:/data \
-  -e SSM_PARAMETER_PREFIX=$${SSM_PARAMETER_PREFIX} -e AWS_REGION=$${AWS_REGION} \
+  -e CREWAI_BOT_ENV=prod -e SSM_PARAMETER_PREFIX=$${SSM_PARAMETER_PREFIX} -e AWS_REGION=$${AWS_REGION} \
   $${BOT_IMAGE}
 ExecStop=/usr/bin/docker stop -t 30 crewai-bot
 
