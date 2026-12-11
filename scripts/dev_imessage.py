@@ -42,7 +42,7 @@ def main() -> int:
         print("set LINQ_API_KEY in .env", file=sys.stderr)
         return 2
     sys.path.insert(0, str(ROOT))
-    from crewai_bot.config import STATE_DIR, ensure_data_dirs
+    from bot.core.config import STATE_DIR, ensure_data_dirs
 
     ensure_data_dirs()
     state = STATE_DIR / "linq_dev_subscription.json"
@@ -78,9 +78,7 @@ def main() -> int:
         secret = next((v for k, v in data.items() if "secret" in k.lower() and v), None)
         if secret:
             env["LINQ_WEBHOOK_SECRET"] = secret
-        return subprocess.call(
-            [sys.executable, "-m", "crewai_bot", *sys.argv[1:]], env=env
-        )
+        return subprocess.call([sys.executable, "-m", "bot", *sys.argv[1:]], env=env)
     except KeyboardInterrupt:
         return 0
     finally:

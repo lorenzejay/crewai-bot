@@ -27,4 +27,4 @@ WORKDIR /app
 USER bot
 VOLUME ["/data"]
 EXPOSE 8787
-CMD ["python", "-m", "crewai_bot", "--daemon"]
+CMD ["python", "-m", "bot", "--daemon"]

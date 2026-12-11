@@ -173,7 +173,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="t w" x="836" y="210">allow</text>
         <text class="t w" x="836" y="250">confirm</text>
         <text class="t w" x="836" y="290">queue</text>
-        <text class="s w" x="836" y="350" style="fill:#fff">bot.json → policy</text>
+        <text class="s w" x="836" y="350" style="fill:#fff">config/bot.json → policy</text>
         <line class="ln" x1="640" y1="296" x2="818" y2="296" marker-end="url(#ar)"/>
         <text class="s lab" x="760" y="288" text-anchor="middle">every call</text>
 
@@ -225,7 +225,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
   <div class="wrap two">
     <div>
       <h2>Who is present decides what a write may do</h2>
-      <p>The gate looks at two things: the tool's name, matched against patterns in <code>bot.json</code>, and the run mode of the current turn. The model never sees an approval prompt it could answer itself. A queued action runs only when you approve it, and the runner executes it, not the model.</p>
+      <p>The gate looks at two things: the tool's name, matched against patterns in <code>config/bot.json</code>, and the run mode of the current turn. The model never sees an approval prompt it could answer itself. A queued action runs only when you approve it, and the runner executes it, not the model.</p>
       <p>Order of checks: <b>blocked</b> patterns first, then reads and web search, then Daytona while you're present. Anything else asks you at the terminal and is queued everywhere else.</p>
       <div class="legend">
         <span><i class="c-block"></i>block</span><span><i class="c-allow"></i>allow</span><span><i class="c-confirm"></i>confirm y/N</span><span><i class="c-queue"></i>queue for approval</span>
@@ -258,7 +258,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="h" x="38" y="58">Trusted</text>
         <text class="s" x="38" y="86">you at the terminal</text>
         <text class="s" x="38" y="108">your number, signed webhook</text>
-        <text class="s" x="38" y="130">agent.json, bot.json, skills</text>
+        <text class="s" x="38" y="130">agent.json, config/bot.json, skills</text>
         <text class="s" x="38" y="152">SOUL · IDENTITY · USER</text>
         <text class="s" x="38" y="174">the runner's approvals</text>
 
@@ -375,7 +375,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 </section>
 
 <footer class="band" style="padding-block:24px">
-  <div class="wrap">Drawn from the crewai-bot source: <code>crewai_bot/</code>, <code>bot.json</code>, <code>deploy/</code> and <code>.github/workflows/</code>. The end-to-end walkthrough of a single text lives in <code>docs/architecture.html</code>.</div>
+  <div class="wrap">Drawn from the crewai-bot source: <code>bot/</code>, <code>channels/</code>, <code>config/bot.json</code>, <code>deploy/</code> and <code>.github/workflows/</code>. The end-to-end walkthrough of a single text lives in <code>docs/architecture.html</code>.</div>
 </footer>
 
 <script>
@@ -383,7 +383,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dec=[
  ["One process, one turn at a time","A CrewAI Agent owns one conversation, and overlapping turns would race on memory and approvals. A lock plus a priority queue keeps order: your texts first, then events, heartbeats and the dream.","A long turn delays the next one. Your text jumps the queue but doesn't interrupt a turn already running."],
- ["Permissions in code, not in the prompt","A model can be talked into things; a pattern match on the tool name can't. The gate runs inside composio_execute, under every action.","Every new kind of tool needs a pattern in bot.json, or it falls through to confirm or queue."],
+ ["Permissions in code, not in the prompt","A model can be talked into things; a pattern match on the tool name can't. The gate runs inside composio_execute, under every action.","Every new kind of tool needs a pattern in config/bot.json, or it falls through to confirm or queue."],
  ["Two Composio tools instead of hundreds","The model searches for the right tool, then runs it. Context stays small, and OAuth tokens stay in Composio, never in the bot.","One extra hop per action, plus a dependency on Composio being up."],
  ["Run mode decides what a write may do","Attended, remote and unattended turns differ in one thing: whether you can say yes right now. Background turns can't do anything unseen.","A heartbeat that wants to run tests or comment has to wait for your approval."],
  ["The runner carries out approvals","When you approve, code runs the exact queued call. The model can't approve or alter its own request.","Approved actions run as queued, so a stale request has to be denied and asked again."],
@@ -392,7 +392,7 @@ const dec=[
 ];
 document.getElementById("dec").innerHTML=dec.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
 const st=[
- ["Code, agent.json, bot.json, skills","Repo and the Docker image","Versioned","Yes"],
+ ["Code, agent.json, config/bot.json, skills","Repo and the Docker image","Versioned","Yes"],
  ["Memory templates","Repo, copied to /data on first start","Until first start","Yes"],
  ["Secrets and API keys",".env locally, SSM Parameter Store in production","Until rotated","Never"],
  ["Your phone number","LINQ_OWNER_NUMBER, an environment variable","Until changed","Never"],
@@ -412,7 +412,7 @@ const gaps=[
  ["One instance, no failover.","A reboot or deploy drops the turn in flight and anything waiting in the in-memory queue. The thread itself is restored from SQLite."],
  ["Backups are daily, not continuous.","The disk is snapshotted once a day and kept 7 days; up to a day of memory and history can be lost."],
  ["Tests are thin.","CI checks imports, dependencies, secrets, Terraform and the image. There are no unit tests of the gate or the scheduler yet."],
- ["GitHub triggers aren't pointed at a repo.","bot.json still has OWNER/REPO placeholders."],
+ ["GitHub triggers aren't pointed at a repo.","config/bot.json still has OWNER/REPO placeholders."],
  ["The Linq number is a sandbox.","It expires on Dec 15 unless upgraded."]
 ];
 document.getElementById("gaps").innerHTML=gaps.map(g=>`<li><span class="gap">${esc(g[0])}</span> ${esc(g[1])}</li>`).join("");

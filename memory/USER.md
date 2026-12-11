@@ -5,4 +5,4 @@
 - Timezone:
 - GitHub: (username, repos and orgs that matter)
 - What I care about: (e.g. PRs waiting on my review, failing CI on main, new issues from customers)
-- How to reach me: terminal; optionally a GitHub "bot inbox" issue (bot.json → channels.github_issue)
+- How to reach me: terminal; optionally a GitHub "bot inbox" issue (config/bot.json → channels.github_issue)

@@ -2,7 +2,7 @@ import stat
 
 import pytest
 
-from crewai_bot import history
+from bot.core import history
 
 
 @pytest.fixture(autouse=True)

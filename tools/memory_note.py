@@ -3,8 +3,13 @@ from pydantic import BaseModel, Field
 
 
 class MemoryNoteInput(BaseModel):
-    note: str = Field(description="One self-contained fact, decision, preference or open loop.")
-    tags: list[str] = Field(default_factory=list, description="Optional short tags, e.g. ['repo:acme/api', 'todo'].")
+    note: str = Field(
+        description="One self-contained fact, decision, preference or open loop."
+    )
+    tags: list[str] = Field(
+        default_factory=list,
+        description="Optional short tags, e.g. ['repo:acme/api', 'todo'].",
+    )
 
 
 class MemoryNoteTool(BaseTool):
@@ -17,9 +22,12 @@ class MemoryNoteTool(BaseTool):
     args_schema: type[BaseModel] = MemoryNoteInput
 
     def _run(self, note: str, tags: list[str] | None = None) -> str:
-        from crewai_bot import memory, observability
+        from bot.core import memory
+        from bot.integrations import observability
 
-        with observability.span("memory_note", kind="tool", input={"note": note, "tags": tags}) as sp:
+        with observability.span(
+            "memory_note", kind="tool", input={"note": note, "tags": tags}
+        ) as sp:
             path = memory.append_note(note, tags)
             sp.output(path.name)
         return f"Saved to {path.name}."

@@ -1,6 +1,6 @@
 """Tests run as dev, against a throwaway data dir, with no secrets or network.
 
-Paths are fixed when crewai_bot.config is imported, so the environment is set
+Paths are fixed when bot.core.config is imported, so the environment is set
 here, before any test imports the package.
 """
 

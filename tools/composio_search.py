@@ -26,7 +26,7 @@ class ComposioSearchTool(BaseTool):
     keep_across_turns: bool = False
 
     def _run(self, use_case: str) -> str:
-        from crewai_bot import composio_client, observability
+        from bot.integrations import composio_client, observability
 
         with observability.span("composio_search", kind="tool", input=use_case) as sp:
             try:

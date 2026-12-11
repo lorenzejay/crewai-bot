@@ -29,8 +29,8 @@ import time
 import uuid
 from typing import Any, Literal
 
-from crewai_bot.config import STATE_DIR, load_config
-from crewai_bot.runtime import current_mode
+from bot.core.config import STATE_DIR, load_config
+from bot.core.runtime import current_mode
 
 Decision = Literal["allow", "confirm", "queue", "block"]
 
@@ -106,7 +106,7 @@ def run_approval(item_id: str, status: Literal["approved", "denied"]) -> str | N
     ``/approve`` or texting ``approve``, outside the model's reach. Returns a note
     for the agent to report back, or None when no such pending action exists.
     """
-    from crewai_bot import composio_client
+    from bot.integrations import composio_client
 
     item = resolve(item_id, status)
     if item is None:
@@ -122,11 +122,17 @@ def run_approval(item_id: str, status: Literal["approved", "denied"]) -> str | N
     )
 
 
-def resolve(item_id: str, status: Literal["approved", "denied"]) -> dict[str, Any] | None:
+def resolve(
+    item_id: str, status: Literal["approved", "denied"]
+) -> dict[str, Any] | None:
     with _lock:
         items = _read()
         for item in items:
-            if item["id"] == item_id and item["status"] == "pending" and not _expired(item):
+            if (
+                item["id"] == item_id
+                and item["status"] == "pending"
+                and not _expired(item)
+            ):
                 item["status"] = status
                 item["resolved"] = time.strftime("%Y-%m-%d %H:%M")
                 _write(items)

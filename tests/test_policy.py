@@ -1,7 +1,7 @@
 import pytest
 
-from crewai_bot import policy
-from crewai_bot.runtime import turn
+from bot.core.runtime import turn
+from bot.gate import policy
 
 
 @pytest.mark.parametrize(

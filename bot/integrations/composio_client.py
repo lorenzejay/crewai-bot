@@ -17,7 +17,7 @@ import logging
 import threading
 from typing import Any
 
-from crewai_bot.config import STATE_DIR, load_config
+from bot.core.config import STATE_DIR, load_config
 
 log = logging.getLogger(__name__)
 
@@ -71,7 +71,9 @@ def session() -> Any:
                 _session = composio.use(saved["session_id"])
                 return _session
             except Exception as exc:  # expired or deleted: make a new one
-                log.info("Composio session %s not reusable: %s", saved["session_id"], exc)
+                log.info(
+                    "Composio session %s not reusable: %s", saved["session_id"], exc
+                )
         _session = composio.create(user_id=user_id, **kwargs)
         _SESSION_FILE.write_text(
             json.dumps({"session_id": _session.session_id, "fingerprint": fingerprint})
@@ -89,7 +91,7 @@ def _load_saved() -> dict[str, Any] | None:
 def execute(tool_slug: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Run one tool in the session and return a JSON-safe dict.
 
-    Callers must pass the policy check first (see ``crewai_bot.policy``).
+    Callers must pass the policy check first (see ``bot.gate.policy``).
     """
     from composio.exceptions import ToolInputRequiredError
     from composio_client import APIStatusError

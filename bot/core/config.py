@@ -1,4 +1,4 @@
-"""Bot settings from ``bot.json`` at the project root, and where data lives.
+"""Bot settings from ``config/bot.json``, and where data lives.
 
 Environment: ``CREWAI_BOT_ENV`` is ``dev`` (the default: your laptop) or
 ``prod`` (set only on the server). In dev, ``bot.dev.json`` is layered over
@@ -27,7 +27,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-ROOT = Path(os.environ.get("CREWAI_BOT_HOME") or Path(__file__).resolve().parents[1])
+ROOT = Path(os.environ.get("CREWAI_BOT_HOME") or Path(__file__).resolve().parents[2])
 # Read .env now: the environment and data dir below are fixed at import time.
 load_dotenv(ROOT / ".env")
 
@@ -140,7 +140,7 @@ def load_config(path: Path | None = None) -> BotConfig:
     """bot.json, with bot.<env>.json layered over it when that file exists."""
     global _config
     if _config is None or path is not None:
-        cfg_path = path or ROOT / "bot.json"
+        cfg_path = path or ROOT / "config" / "bot.json"
         raw = json.loads(cfg_path.read_text())
         overlay = cfg_path.with_name(f"bot.{ENV}.json")
         if overlay.exists():

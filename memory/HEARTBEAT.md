@@ -1,6 +1,6 @@
 # Daily brief checklist
 
-Runs once a day (bot.json → proactive.heartbeat.at). Report only what is new or
+Runs once a day (config/bot.json → proactive.heartbeat.at). Report only what is new or
 changed since yesterday's brief; if nothing is, reply HEARTBEAT_OK.
 Keep queries narrow: scope GitHub searches to the repos in USER.md, use `per_page`
 of 10-20, and only fetch full details for items you will actually report.

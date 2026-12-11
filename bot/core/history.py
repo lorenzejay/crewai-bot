@@ -29,7 +29,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from typing import Literal
 
-from crewai_bot.config import STATE_DIR
+from bot.core.config import STATE_DIR
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +86,13 @@ def record(thread: str, role: Role, text: str, *, kind: str) -> None:
         with _lock, closing(_connect()) as conn:
             conn.execute(
                 "INSERT INTO messages (ts, thread, role, kind, text) VALUES (?, ?, ?, ?, ?)",
-                (datetime.now().isoformat(timespec="seconds"), thread, role, kind, text),
+                (
+                    datetime.now().isoformat(timespec="seconds"),
+                    thread,
+                    role,
+                    kind,
+                    text,
+                ),
             )
             conn.commit()
     except sqlite3.Error:
@@ -123,7 +129,12 @@ def transcript(*, limit: int = 40, hours: int = 36, chars: int = 12_000) -> str:
         text = msg["text"] if len(msg["text"]) <= 1_500 else msg["text"][:1_500] + " …"
         # The record is wrapped in <conversation_record> tags; quoted text must
         # not be able to close them.
-        text = re.sub(r"</?\s*conversation_record", "[conversation_record", text, flags=re.IGNORECASE)
+        text = re.sub(
+            r"</?\s*conversation_record",
+            "[conversation_record",
+            text,
+            flags=re.IGNORECASE,
+        )
         line = f"[{msg['ts'][5:16].replace('T', ' ')} · {msg['thread']}] {who}: {text}"
         if used + len(line) > chars:
             break
@@ -134,10 +145,14 @@ def transcript(*, limit: int = 40, hours: int = 36, chars: int = 12_000) -> str:
 
 def prune(retention_days: int = 90) -> int:
     """Delete messages older than ``retention_days``. Returns how many."""
-    cutoff = (datetime.now() - timedelta(days=retention_days)).isoformat(timespec="seconds")
+    cutoff = (datetime.now() - timedelta(days=retention_days)).isoformat(
+        timespec="seconds"
+    )
     try:
         with _lock, closing(_connect()) as conn:
-            deleted = conn.execute("DELETE FROM messages WHERE ts < ?", (cutoff,)).rowcount
+            deleted = conn.execute(
+                "DELETE FROM messages WHERE ts < ?", (cutoff,)
+            ).rowcount
             conn.commit()
         return deleted
     except sqlite3.Error:

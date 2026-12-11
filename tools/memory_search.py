@@ -17,7 +17,8 @@ class MemorySearchTool(BaseTool):
     args_schema: type[BaseModel] = MemorySearchInput
 
     def _run(self, query: str) -> str:
-        from crewai_bot import memory, observability
+        from bot.core import memory
+        from bot.integrations import observability
 
         with observability.span("memory_search", kind="tool", input=query) as sp:
             hits = memory.search(query)

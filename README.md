@@ -23,19 +23,19 @@ A full walkthrough with diagrams is in `docs/architecture.html`.
 |---|---|---|
 | Model | Claude Sonnet 5.5 | `agent.json` |
 | Loop | CrewAI's agent loop runs tools until the turn is done | CrewAI |
-| Tools + auth | Search Composio for the right tool, then run it, so context stays small. OAuth lives in Composio. | `tools/`, `crewai_bot/composio_client.py` |
-| Channels | Terminal, iMessage via Linq (two-way), an outbox file | `crewai_bot/channels.py`, `crewai_bot/imessage.py` |
-| Identity + memory | `SOUL`/`IDENTITY`/`USER`/`MEMORY.md` load every conversation; daily notes are searched; a 3am "dream" folds them into `MEMORY.md` | `memory/`, `crewai_bot/memory.py` |
-| Proactivity | Heartbeat checklist, Composio triggers, one prioritized job queue: your texts first | `crewai_bot/proactive.py`, `memory/HEARTBEAT.md` |
-| Permissions | Block, allow, ask, or queue for approval, decided in code | `crewai_bot/policy.py`, `bot.json` → `policy` |
-| Observability | One Braintrust trace per turn, with every model call and gate decision | `crewai_bot/observability.py` |
+| Tools + auth | Search Composio for the right tool, then run it, so context stays small. OAuth lives in Composio. | `tools/`, `bot/integrations/composio_client.py` |
+| Channels | Terminal, iMessage via Linq (two-way), an outbox file | `channels/` |
+| Identity + memory | `SOUL`/`IDENTITY`/`USER`/`MEMORY.md` load every conversation; daily notes are searched; a 3am "dream" folds them into `MEMORY.md` | `memory/`, `bot/core/memory.py` |
+| Proactivity | Heartbeat checklist, Composio triggers, one prioritized job queue: your texts first | `bot/proactive/`, `memory/HEARTBEAT.md` |
+| Permissions | Block, allow, ask, or queue for approval, decided in code | `bot/gate/policy.py`, `config/bot.json` → `policy` |
+| Observability | One Braintrust trace per turn, with every model call and gate decision | `bot/integrations/observability.py` |
 
 Conversations renew daily (and on restart), so a bot that never stops never
 outgrows its context. Every message in and out (terminal, iMessage, the bot's own
 reports) is kept in SQLite on the data volume (`state/history.db`,
-`crewai_bot/history.py`), and each new conversation starts from long-term memory
+`bot/core/history.py`), and each new conversation starts from long-term memory
 plus the latest messages, so a thread carries on across restarts and redeploys.
-History older than 90 days is pruned (`bot.json` → `history`).
+History older than 90 days is pruned (`config/bot.json` → `history`).
 
 ## Run it locally
 
@@ -47,7 +47,7 @@ Daytona connected. For real texts locally, also [ngrok](https://ngrok.com)
 ```sh
 cp .env.example .env        # fill in the keys; never commit .env
 uv sync
-uv run python -m crewai_bot             # chat in the terminal (iMessage in dry-run)
+uv run python -m bot             # chat in the terminal (iMessage in dry-run)
 uv run python scripts/dev_imessage.py   # chat + real iMessage: text "dev: ..." to reach it
 uv run pytest                           # unit tests: no keys, no network
 ```
@@ -56,7 +56,7 @@ Add `--daemon` to either run command for no chat prompt.
 
 Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 `.data/memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
-`REPO` in `bot.json` → `proactive.triggers`.
+`REPO` in `config/bot.json` → `proactive.triggers`.
 
 ### Environments
 
@@ -64,7 +64,7 @@ Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 
 | | dev (your laptop) | prod (the server) |
 |---|---|---|
-| Settings | `bot.json` with `bot.dev.json` layered over it | `bot.json` |
+| Settings | `config/bot.json` with `config/bot.dev.json` layered over it | `config/bot.json` |
 | Data | `.data/` (gitignored) | `/data` volume |
 | Secrets | `.env` | SSM Parameter Store |
 | Daily brief, dream, triggers | off; run them with `/heartbeat`, `/dream` | on |
@@ -157,14 +157,23 @@ traces every agent turn to your AMP account. Either one, both or neither can be 
 
 ## Layout
 
+To add a tool, skill or channel, see [EXTENDING.md](EXTENDING.md).
+
 ```text
 agent.json        the Agent: role, model, tools, skills
-bot.json          schedule, triggers, channels, permission policy
-bot.dev.json      dev overrides (no schedules, iMessage dry-run); not in the image
-crewai_bot/       runtime: runner, gate, memory, channels, iMessage, tracing
-tools/            the four tools the agent calls
-skills/           github-triage, research-brief, sandbox-verify
+config/           bot.json (schedule, triggers, channels, policy) + bot.dev.json (dev overrides)
+
+tools/            ← extend: one file per tool the agent can call
+skills/           ← extend: skills/<name>/SKILL.md, loaded when relevant
+channels/         ← extend: one file per way the bot reaches you
 memory/           templates for identity and memory (copied to the data dir)
+
+bot/              the runtime (python -m bot)
+  core/           settings + environments, turn lock, history (SQLite), memory
+  gate/           permission policy + approvals: the security boundary
+  proactive/      scheduler, triggers, background turns, prompts
+  integrations/   Composio, AWS secrets, tracing
+
 deploy/           Caddyfile, Compose, Terraform, secrets script
 tests/            unit tests (gate, webhook signatures, schedule, history, config)
 scripts/          dev_imessage.py (real texts via ngrok), fake_imessage.py (signed test texts)

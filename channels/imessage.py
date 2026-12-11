@@ -41,7 +41,7 @@ from typing import Any, Callable
 
 import httpx
 
-from crewai_bot.config import STATE_DIR
+from bot.core.config import STATE_DIR
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +54,9 @@ _SEEN = STATE_DIR / "imessage_seen.json"
 
 def plain(text: str) -> str:
     """iMessage shows markdown literally: keep the words, drop the syntax."""
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 (\2)", text)  # [t](u) -> t (u)
+    text = re.sub(
+        r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1 (\2)", text
+    )  # [t](u) -> t (u)
     text = re.sub(r"(\*\*|__|`)", "", text)
     text = re.sub(r"^#{1,6}\s*", "", text, flags=re.M)
     return text.strip()
@@ -68,7 +70,9 @@ class LinqClient:
             timeout=20,
         )
 
-    def send(self, text: str, *, chat_id: str | None = None, to: str | None = None) -> str | None:
+    def send(
+        self, text: str, *, chat_id: str | None = None, to: str | None = None
+    ) -> str | None:
         """Send text; returns the chat id it landed in."""
         chunks = [text[i : i + MAX_TEXT] for i in range(0, len(text), MAX_TEXT)] or [""]
         for chunk in chunks:
@@ -77,7 +81,9 @@ class LinqClient:
                 "idempotency_key": str(uuid.uuid4()),
             }
             if chat_id:
-                r = self._http.post(f"/chats/{chat_id}/messages", json={"message": message})
+                r = self._http.post(
+                    f"/chats/{chat_id}/messages", json={"message": message}
+                )
             else:
                 r = self._http.post("/messages", json={"to": [to], "message": message})
             r.raise_for_status()
@@ -108,7 +114,9 @@ class IMessageChannel:
             log.info("iMessage dry-run: %d chars not sent", len(text))
             return
         chat_id = chat_id or self._chat_id
-        new_id = self.client.send(self.reply_prefix + plain(text), chat_id=chat_id, to=self.to)
+        new_id = self.client.send(
+            self.reply_prefix + plain(text), chat_id=chat_id, to=self.to
+        )
         if new_id and new_id != self._chat_id:
             self._chat_id = new_id
             _STATE.write_text(json.dumps({"chat_id": new_id}))
@@ -140,7 +148,8 @@ def verify(secret: str, body: bytes, headers: Any, *, tolerance: int = 300) -> b
     signed = f"{msg_id}.{ts}.".encode() + body
     expected = base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
     return any(
-        s.startswith("v1,") and hmac.compare_digest(expected, s[3:]) for s in sig.split(" ")
+        s.startswith("v1,") and hmac.compare_digest(expected, s[3:])
+        for s in sig.split(" ")
     )
 
 
@@ -187,7 +196,9 @@ def start_webhook_server(
 ) -> ThreadingHTTPServer:
     secret = os.environ.get("LINQ_WEBHOOK_SECRET", "")
     if not secret.startswith("whsec_"):
-        raise RuntimeError("iMessage is on but LINQ_WEBHOOK_SECRET (whsec_...) is not set")
+        raise RuntimeError(
+            "iMessage is on but LINQ_WEBHOOK_SECRET (whsec_...) is not set"
+        )
     allowed = set(conf.get("allowed_senders") or [conf["to"]])
     seen: OrderedDict[str, None] = OrderedDict.fromkeys(_load_seen())
     seen_lock = threading.Lock()
@@ -229,7 +240,9 @@ def start_webhook_server(
             if msg is None:
                 return
             if msg["sender"] not in allowed:
-                log.warning("iMessage from %s ignored: not in allowed_senders", msg["sender"])
+                log.warning(
+                    "iMessage from %s ignored: not in allowed_senders", msg["sender"]
+                )
                 return
             routed = route(msg["text"], conf)
             if routed is None:
@@ -247,7 +260,9 @@ def start_webhook_server(
     host = os.environ.get("BOT_BIND", "127.0.0.1")
     port = int(conf.get("webhook_port", 8787))
     server = ThreadingHTTPServer((host, port), Handler)
-    threading.Thread(target=server.serve_forever, name="imessage-webhook", daemon=True).start()
+    threading.Thread(
+        target=server.serve_forever, name="imessage-webhook", daemon=True
+    ).start()
     log.info("iMessage webhook listening on http://%s:%s/linq", host, port)
     return server
 

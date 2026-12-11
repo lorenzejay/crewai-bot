@@ -18,14 +18,14 @@ dependencies = [
 aws = ["boto3>=1.35"]
 
 [project.scripts]
-crewai-bot = "crewai_bot.__main__:main"
+crewai-bot = "bot.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["agent.json", "bot.json", "crewai_bot", "tools", "skills", "memory"]
+only-include = ["agent.json", "config", "bot", "channels", "tools", "skills", "memory"]
 
 [tool.crewai]
 type = "agent"

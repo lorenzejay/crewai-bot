@@ -19,7 +19,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from crewai_bot.config import MEMORY_DIR, STATE_DIR
+from bot.core.config import MEMORY_DIR, STATE_DIR
 
 ALWAYS_LOADED = ["SOUL.md", "IDENTITY.md", "USER.md", "MEMORY.md"]
 DAILY_DIR = MEMORY_DIR / "daily"
@@ -137,7 +137,14 @@ def dream(llm: Any, days: int = 7) -> str:
     memory_path = MEMORY_DIR / "MEMORY.md"
     current = memory_path.read_text() if memory_path.exists() else ""
     new = llm.call(
-        [{"role": "user", "content": DREAM_PROMPT.format(memory=current, notes="\n\n".join(notes))}]
+        [
+            {
+                "role": "user",
+                "content": DREAM_PROMPT.format(
+                    memory=current, notes="\n\n".join(notes)
+                ),
+            }
+        ]
     )
     new = str(new).strip()
     if not new:
@@ -145,7 +152,9 @@ def dream(llm: Any, days: int = 7) -> str:
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     if current:
-        (HISTORY_DIR / f"MEMORY-{time.strftime('%Y%m%d-%H%M%S')}.md").write_text(current)
+        (HISTORY_DIR / f"MEMORY-{time.strftime('%Y%m%d-%H%M%S')}.md").write_text(
+            current
+        )
     memory_path.write_text(new + "\n")
     _LAST_DREAM.write_text(date.today().isoformat())
     return f"Folded {len(notes)} day(s) of notes into MEMORY.md."

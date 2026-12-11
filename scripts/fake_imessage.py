@@ -3,7 +3,7 @@
 Exercises the whole inbound path (signature check, de-duplication, queue, turn,
 reply) without Linq: in dev the reply is printed by the bot, never texted.
 
-    uv run python -m crewai_bot          # terminal 1
+    uv run python -m bot          # terminal 1
     uv run python scripts/fake_imessage.py "what's pending?"   # terminal 2
 
 Signs with LINQ_WEBHOOK_SECRET and sends as LINQ_OWNER_NUMBER, both from .env.
@@ -76,7 +76,7 @@ def main() -> int:
         )
     except httpx.ConnectError:
         print(
-            f"no bot listening on 127.0.0.1:{port}; start it with: uv run python -m crewai_bot"
+            f"no bot listening on 127.0.0.1:{port}; start it with: uv run python -m bot"
         )
         return 1
     print(

@@ -5,7 +5,7 @@
 state/
 .data/
 # Dev-only: production must never load the dev overlay.
-bot.dev.json
+config/bot.dev.json
 tests/
 scripts/
 memory/daily/

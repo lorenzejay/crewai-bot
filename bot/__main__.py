@@ -1,8 +1,8 @@
 """Run the bot: chat in the terminal while it works on its own in the background.
 
-    uv run python -m crewai_bot              # chat + proactive (default)
-    uv run python -m crewai_bot --daemon     # proactive only, no prompt
-    uv run python -m crewai_bot --no-proactive
+    uv run python -m bot              # chat + proactive (default)
+    uv run python -m bot --daemon     # proactive only, no prompt
+    uv run python -m bot --no-proactive
 
 Chat commands: /apps, /connect <app>, /approvals, /approve <id>, /deny <id>, /heartbeat, /dream,
 /remember <text>, /quit
@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
 
-from crewai_bot.config import DATA_DIR, ENV, ROOT, check_environment, load_config
+from bot.core.config import DATA_DIR, ENV, ROOT, check_environment, load_config
 
 HELP = (
     "Commands: /apps  /connect <app>  /approvals  /approve <id>  /deny <id>  "
@@ -32,19 +32,22 @@ HELP = (
 def build_agent(cfg=None):
     from crewai.project import load_agent_project
 
-    from crewai_bot import memory
+    from bot.core import memory
 
     agent = load_agent_project(ROOT)
     identity = memory.load_identity()
     if identity:
         # Always-loaded memory: becomes part of the system prompt every session.
-        agent.backstory = f"{agent.backstory}\n\n# Who you are and who you work for\n{identity}"
+        agent.backstory = (
+            f"{agent.backstory}\n\n# Who you are and who you work for\n{identity}"
+        )
     if cfg is not None:
-        from crewai_bot import history
+        from bot.core import history
 
         conf = cfg.raw.get("history", {})
         thread = history.transcript(
-            limit=int(conf.get("restore_messages", 40)), hours=int(conf.get("restore_hours", 36))
+            limit=int(conf.get("restore_messages", 40)),
+            hours=int(conf.get("restore_hours", 36)),
         )
         if thread:
             # Restored after a restart, redeploy or daily renewal: continue it.
@@ -104,7 +107,9 @@ class Session:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="crewai-bot")
-    parser.add_argument("--daemon", action="store_true", help="no chat prompt; proactive only")
+    parser.add_argument(
+        "--daemon", action="store_true", help="no chat prompt; proactive only"
+    )
     parser.add_argument("--no-proactive", action="store_true", help="chat only")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
@@ -114,7 +119,7 @@ def main() -> None:
     os.umask(0o077)
     load_dotenv(ROOT / ".env")
     check_environment()
-    from crewai_bot import aws_secrets
+    from bot.integrations import aws_secrets
 
     aws_secrets.load()  # production: from AWS SSM Parameter Store, if configured
     logging.basicConfig(
@@ -125,16 +130,12 @@ def main() -> None:
         # CrewAI warns about token counting on some providers every turn; keep chat clean.
         logging.getLogger("crewai.llms.base_llm").setLevel(logging.ERROR)
 
-    from crewai_bot import (
-        channels,
-        composio_client,
-        history,
-        memory,
-        observability,
-        policy,
-    )
-    from crewai_bot.proactive import ProactiveEngine
-    from crewai_bot.runtime import TURN_LOCK, turn
+    import channels
+    from bot.core import history, memory
+    from bot.core.runtime import TURN_LOCK, turn
+    from bot.gate import policy
+    from bot.integrations import composio_client, observability
+    from bot.proactive import ProactiveEngine
 
     cfg = load_config()
     if cfg.raw.get("timezone"):
@@ -150,9 +151,12 @@ def main() -> None:
     agent = session.agent  # its LLM also runs the nightly dream
 
     def run_turn(message: str, mode: str, kind: str = "chat") -> str:
-        with turn(mode), observability.span(  # type: ignore[arg-type]
-            f"turn:{kind}", input=message, mode=mode, user_id=cfg.user_id, env=ENV
-        ) as sp:
+        with (
+            turn(mode),
+            observability.span(  # type: ignore[arg-type]
+                f"turn:{kind}", input=message, mode=mode, user_id=cfg.user_id, env=ENV
+            ) as sp,
+        ):
             if session.due():
                 session.rotate()
                 logging.getLogger(__name__).info("started a new conversation")
@@ -170,12 +174,14 @@ def main() -> None:
 
     imessage_conf = cfg.imessage
     if imessage_conf["enabled"]:
-        from crewai_bot.imessage import start_webhook_server
+        from channels.imessage import start_webhook_server
 
         start_webhook_server(imessage_conf, lambda msg: engine.enqueue("imessage", msg))
 
     if args.daemon:
-        print(f"crewai-bot [{ENV}] running proactively as Composio user '{cfg.user_id}'. Ctrl+C to stop.")
+        print(
+            f"crewai-bot [{ENV}] running proactively as Composio user '{cfg.user_id}'. Ctrl+C to stop."
+        )
         stop = threading.Event()
         signal.signal(signal.SIGTERM, lambda *_: stop.set())
         try:
@@ -198,7 +204,11 @@ def main() -> None:
             else "proactive off"
         )
         + (
-            (" · iMessage dry-run" if imessage_conf.get("dry_run") else " · iMessage on")
+            (
+                " · iMessage dry-run"
+                if imessage_conf.get("dry_run")
+                else " · iMessage on"
+            )
             if imessage_conf.get("enabled")
             else ""
         )
@@ -209,7 +219,9 @@ def main() -> None:
     try:
         missing = [k for k, ok in composio_client.connection_status().items() if not ok]
         if missing:
-            print(f"Not connected in Composio: {', '.join(missing)}. Use /connect <app>.")
+            print(
+                f"Not connected in Composio: {', '.join(missing)}. Use /connect <app>."
+            )
     except Exception as exc:
         print(f"Composio unavailable: {exc}")
     if pending := policy.pending():
@@ -230,10 +242,14 @@ def main() -> None:
             print(HELP)
         elif cmd == "/apps":
             for slug, ok in composio_client.connection_status().items():
-                print(f"  {slug:10} {'connected' if ok else 'not connected — /connect ' + slug}")
+                print(
+                    f"  {slug:10} {'connected' if ok else 'not connected — /connect ' + slug}"
+                )
         elif cmd == "/connect":
             try:
-                print(f"Open this link to connect {rest.strip()}:\n{composio_client.connect_link(rest.strip())}")
+                print(
+                    f"Open this link to connect {rest.strip()}:\n{composio_client.connect_link(rest.strip())}"
+                )
             except Exception as exc:
                 print(f"Could not start the connection: {exc}")
         elif cmd == "/approvals":
@@ -241,7 +257,9 @@ def main() -> None:
             if not items:
                 print("Nothing waiting.")
             for item in items:
-                print(f"[{item['id']}] {item['created']}  {item['tool_slug']}  — {item['reason']}")
+                print(
+                    f"[{item['id']}] {item['created']}  {item['tool_slug']}  — {item['reason']}"
+                )
                 print(f"        {json.dumps(item['arguments'])[:300]}")
         elif cmd in {"/approve", "/deny"}:
             status = "approved" if cmd == "/approve" else "denied"
@@ -257,7 +275,9 @@ def main() -> None:
             engine.run_now("heartbeat")
         elif cmd == "/dream":
             with TURN_LOCK, observability.span("dream") as sp:
-                summary = memory.dream(agent.llm, days=int(cfg.dream.get("days_to_fold", 7)))
+                summary = memory.dream(
+                    agent.llm, days=int(cfg.dream.get("days_to_fold", 7))
+                )
                 sp.output(summary)
                 print(summary)
         elif cmd == "/remember":

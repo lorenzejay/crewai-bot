@@ -45,11 +45,12 @@ def setup() -> bool:
         log.warning("Braintrust tracing unavailable: %s", exc)
         return False
 
-    from crewai_bot.config import IS_PROD
+    from bot.core.config import IS_PROD
 
     # Dev traces go to their own project so they never mix with production's.
     os.environ.setdefault(
-        "BRAINTRUST_PARENT", "project_name:crewai-bot" if IS_PROD else "project_name:crewai-bot-dev"
+        "BRAINTRUST_PARENT",
+        "project_name:crewai-bot" if IS_PROD else "project_name:crewai-bot-dev",
     )
     # Record prompt and completion text on model spans, not just metadata.
     os.environ.setdefault("TRACELOOP_TRACE_CONTENT", "true")
@@ -62,7 +63,7 @@ def setup() -> bool:
     _instrument_model_sdk(provider)
     atexit.register(provider.shutdown)  # flush buffered spans on exit
 
-    _tracer = trace.get_tracer("crewai_bot")
+    _tracer = trace.get_tracer("crewai-bot")
     return True
 
 

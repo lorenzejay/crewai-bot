@@ -102,7 +102,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
   <text x="304" y="268" class="m">attended: y/N prompt</text>
   <text x="304" y="283" class="m">remote: by text, queue</text>
   <text x="304" y="298" class="m">unattended: queue</text>
-  <text x="304" y="314" class="m">python -m crewai_bot</text>
+  <text x="304" y="314" class="m">python -m bot</text>
 
   <path d="M460 240 H506" class="ln" marker-end="url(#a)"/>
   <text x="464" y="232" class="m">handle_turn</text>
@@ -144,7 +144,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
   <!-- gate -->
   <rect x="820" y="100" width="190" height="200" class="gate"/>
   <text x="834" y="124" class="t gt" style="fill:#111">Permission gate</text>
-  <text x="834" y="142" class="m gt" style="fill:#333">policy.py · bot.json</text>
+  <text x="834" y="142" class="m gt" style="fill:#333">policy.py · config/bot.json</text>
   <text x="834" y="168" class="s" style="fill:#111">block  delete · merge · secrets</text>
   <text x="834" y="190" class="s" style="fill:#111">allow  reads · Exa · Daytona*</text>
   <text x="834" y="212" class="s" style="fill:#111">confirm  terminal write → y/N</text>
@@ -363,8 +363,9 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
         <thead><tr><th>File</th><th>Holds</th></tr></thead>
         <tbody>
           <tr><td><code>agent.json</code></td><td>Identity, model, tools, skills</td></tr>
-          <tr><td><code>bot.json</code></td><td>Schedule, triggers, channels, policy</td></tr>
-          <tr><td><code>crewai_bot/</code></td><td>Runner, gate, memory, channels, iMessage, tracing</td></tr>
+          <tr><td><code>config/bot.json</code></td><td>Schedule, triggers, channels, policy</td></tr>
+          <tr><td><code>bot/</code></td><td>Runtime: core, gate, proactive, integrations</td></tr>
+          <tr><td><code>channels/</code></td><td>Terminal, outbox, GitHub issue, iMessage</td></tr>
           <tr><td><code>tools/</code></td><td>The four tools the agent calls</td></tr>
           <tr><td><code>memory/</code></td><td>Identity files, checklist, daily notes</td></tr>
           <tr><td><code>state/</code></td><td>Session id, approvals, outbox, iMessage chat (gitignored)</td></tr>

@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import time
 
-from crewai_bot import imessage
+from channels import imessage
 
 SECRET = "whsec_" + base64.b64encode(b"test-secret-key-32-bytes-long!!!").decode()
 
