@@ -86,3 +86,22 @@ def test_outbound_and_empty_messages_are_ignored():
         )
         is None
     )
+
+
+def test_dev_handles_only_prefixed_texts():
+    dev = {"only_prefix": "dev:"}
+    assert imessage.route("dev: check my PRs", dev) == "check my PRs"
+    assert imessage.route("  DEV:hi", dev) == "hi"
+    assert imessage.route("check my PRs", dev) is None
+    assert imessage.route("dev:", dev) is None  # nothing left to answer
+
+
+def test_prod_skips_dev_texts():
+    prod = {"ignore_prefix": "dev:"}
+    assert imessage.route("dev: check my PRs", prod) is None
+    assert imessage.route("check my PRs", prod) == "check my PRs"
+    assert imessage.route("devops question", prod) == "devops question"
+
+
+def test_no_prefixes_handles_everything():
+    assert imessage.route("anything", {}) == "anything"

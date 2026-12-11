@@ -93,8 +93,11 @@ class BotConfig:
         set; the owner's number comes from the environment, never the repo."""
         conf = dict(self.channels.get("imessage") or {})
         conf["to"] = os.environ.get("LINQ_OWNER_NUMBER") or conf.get("to") or ""
-        # Dry-run (dev) needs no API key: nothing is sent.
-        conf["dry_run"] = bool(conf.get("dry_run"))
+        # Dry-run (dev) needs no API key: nothing is sent. scripts/dev_imessage.py
+        # turns it off for a local bot reachable through an ngrok tunnel.
+        conf["dry_run"] = bool(conf.get("dry_run")) and not (
+            not IS_PROD and os.environ.get("CREWAI_BOT_IMESSAGE_LIVE") == "1"
+        )
         conf["enabled"] = bool(conf.get("enabled")) and (
             conf["dry_run"] or bool(os.environ.get("LINQ_API_KEY"))
         )

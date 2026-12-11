@@ -92,6 +92,7 @@ class IMessageChannel:
 
     def __init__(self, conf: dict[str, Any]) -> None:
         self.dry_run = bool(conf.get("dry_run"))
+        self.reply_prefix = conf.get("reply_prefix", "")  # "[dev] " for a local bot
         if not conf.get("to") and not self.dry_run:
             raise RuntimeError("iMessage is on but LINQ_OWNER_NUMBER is not set")
         self.to = conf.get("to", "")
@@ -107,7 +108,7 @@ class IMessageChannel:
             log.info("iMessage dry-run: %d chars not sent", len(text))
             return
         chat_id = chat_id or self._chat_id
-        new_id = self.client.send(plain(text), chat_id=chat_id, to=self.to)
+        new_id = self.client.send(self.reply_prefix + plain(text), chat_id=chat_id, to=self.to)
         if new_id and new_id != self._chat_id:
             self._chat_id = new_id
             _STATE.write_text(json.dumps({"chat_id": new_id}))
@@ -163,6 +164,24 @@ def parse_inbound(event: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def route(text: str, conf: dict[str, Any]) -> str | None:
+    """Prod and a local dev bot can both receive your texts; a prefix picks one.
+
+    ``only_prefix`` (dev): handle only texts starting with it, prefix stripped.
+    ``ignore_prefix`` (prod): skip texts starting with it. Returns the text to
+    handle, or None when the text belongs to the other environment.
+    """
+    lowered = text.lstrip().lower()
+    only, skip = conf.get("only_prefix"), conf.get("ignore_prefix")
+    if only:
+        if not lowered.startswith(only.lower()):
+            return None
+        return text.lstrip()[len(only) :].strip() or None
+    if skip and lowered.startswith(skip.lower()):
+        return None
+    return text
+
+
 def start_webhook_server(
     conf: dict[str, Any], on_message: Callable[[dict[str, Any]], None]
 ) -> ThreadingHTTPServer:
@@ -212,6 +231,10 @@ def start_webhook_server(
             if msg["sender"] not in allowed:
                 log.warning("iMessage from %s ignored: not in allowed_senders", msg["sender"])
                 return
+            routed = route(msg["text"], conf)
+            if routed is None:
+                return  # meant for the other environment
+            msg["text"] = routed
             on_message(msg)
 
         def _answer(self, code: int) -> None:

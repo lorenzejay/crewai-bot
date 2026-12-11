@@ -65,12 +65,19 @@ Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 | Data | `.data/` (gitignored) | `/data` volume |
 | Secrets | `.env` | SSM Parameter Store |
 | Daily brief, dream, triggers | off; run them with `/heartbeat`, `/dream` | on |
-| iMessage | dry-run: replies are printed, never sent | Linq |
+| iMessage | only texts starting with `dev:`; dry-run unless tunneled (below) | everything except `dev:` texts |
 | Braintrust project | `crewai-bot-dev` | `crewai-bot` |
 
 Dev still uses your real Composio connections, so it reads real GitHub; writes
-still ask you first. To test the iMessage path without Linq, run the bot and send
-it a signed fake text: `uv run python scripts/fake_imessage.py "what's pending?"`.
+still ask you first.
+
+**Real iMessage locally:** `uv run python scripts/dev_imessage.py` starts an ngrok
+tunnel, adds a second Linq webhook subscription pointing at it (production's is
+untouched), and runs the bot with real replies. Text `dev: ...` to reach your
+laptop; production ignores those and answers everything else, so every text gets
+one reply. Dev replies start with `[dev]`. Ctrl+C removes the subscription and
+closes the tunnel. Without a tunnel, `uv run python scripts/fake_imessage.py
+"what's pending?"` sends the running bot a signed fake text instead.
 A server with `SSM_PARAMETER_PREFIX` set refuses to start as dev, so a missing
 `CREWAI_BOT_ENV=prod` fails the deploy (and rolls it back) instead of going quiet.
 
@@ -156,7 +163,7 @@ skills/           github-triage, research-brief, sandbox-verify
 memory/           templates for identity and memory (copied to the data dir)
 deploy/           Caddyfile, Compose, Terraform, secrets script
 tests/            unit tests (gate, webhook signatures, schedule, history, config)
-scripts/          fake_imessage.py: signed test texts for a local bot
+scripts/          dev_imessage.py (real texts via ngrok), fake_imessage.py (signed test texts)
 Dockerfile        non-root, read-only image; no secrets inside
 ```
 

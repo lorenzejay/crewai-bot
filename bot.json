@@ -63,7 +63,8 @@
       "enabled": true,
       "provider": "linq",
       "allowed_senders": [],
-      "webhook_port": 8787
+      "webhook_port": 8787,
+      "ignore_prefix": "dev:"
     }
   },
   "policy": {

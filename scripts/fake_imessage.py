@@ -36,6 +36,8 @@ def main() -> int:
     if not text:
         print(__doc__)
         return 2
+    if not text.lower().startswith("dev:"):
+        text = f"dev: {text}"  # a local bot only handles texts meant for dev
     secret = os.environ.get("LINQ_WEBHOOK_SECRET", "")
     sender = os.environ.get("LINQ_OWNER_NUMBER", "")
     if not secret.startswith("whsec_") or not sender:

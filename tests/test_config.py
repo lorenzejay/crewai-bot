@@ -45,3 +45,11 @@ def test_unknown_env_is_rejected():
     )
     assert result.returncode != 0
     assert "CREWAI_BOT_ENV" in result.stderr
+
+
+def test_dev_imessage_is_dry_run_unless_the_tunnel_script_runs_it(monkeypatch):
+    cfg = config.load_config(config.ROOT / "bot.json")
+    assert cfg.imessage["dry_run"] is True
+    assert cfg.imessage["only_prefix"] == "dev:"
+    monkeypatch.setenv("CREWAI_BOT_IMESSAGE_LIVE", "1")
+    assert cfg.imessage["dry_run"] is False
