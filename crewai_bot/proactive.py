@@ -108,10 +108,23 @@ class ProactiveEngine:
     # --- schedule -----------------------------------------------------------------
     def _scheduler(self) -> None:
         hb = self.cfg.heartbeat
+        at = hb.get("at")
+        slots = sorted([at] if isinstance(at, str) else at or [])
         every = max(1, int(hb.get("every_minutes", 30))) * 60
+        if slots:
+            _init_heartbeat_slots(slots, datetime.now())
         while not self._stop.wait(20):
             now = datetime.now()
-            if hb.get("enabled", True) and time.monotonic() - self._last_heartbeat >= every:
+            if not hb.get("enabled", True):
+                pass
+            elif slots:
+                # Fixed daily times: each slot runs once a day, also after a restart
+                # (a missed slot runs once when the bot is back, outside quiet hours).
+                due = _due_heartbeat_slot(slots, now)
+                if due and not _in_quiet_hours(now, hb.get("quiet_hours")):
+                    _mark_heartbeat_slot(due, now)
+                    self.enqueue("heartbeat")
+            elif time.monotonic() - self._last_heartbeat >= every:
                 self._last_heartbeat = time.monotonic()
                 if not _in_quiet_hours(now, hb.get("quiet_hours")):
                     self.enqueue("heartbeat")
@@ -267,6 +280,49 @@ class ProactiveEngine:
             reply = self.run_turn(IMESSAGE_PROMPT.format(now=now, text=text), "remote", "imessage")
         history.record("imessage", "assistant", reply, kind="command" if is_command else "imessage")
         channel.reply(reply, msg["chat_id"])
+
+
+_HEARTBEAT_SLOTS = STATE_DIR / "heartbeat_slots.json"
+
+
+def _read_slots() -> dict[str, str]:
+    try:
+        return json.loads(_HEARTBEAT_SLOTS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_slots(data: dict[str, str]) -> None:
+    tmp = _HEARTBEAT_SLOTS.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data))
+    tmp.replace(_HEARTBEAT_SLOTS)
+
+
+def _init_heartbeat_slots(slots: list[str], now: datetime) -> None:
+    """First start with a schedule: slots already past today wait until tomorrow,
+    so turning on a daily schedule (or deploying) doesn't fire one immediately."""
+    if _HEARTBEAT_SLOTS.exists():
+        return
+    today, hhmm = now.date().isoformat(), now.strftime("%H:%M")
+    _write_slots({s: today for s in slots if s <= hhmm})
+
+
+def _due_heartbeat_slot(slots: list[str], now: datetime) -> str | None:
+    """The latest slot that has passed today and hasn't run today."""
+    today, hhmm, done = now.date().isoformat(), now.strftime("%H:%M"), _read_slots()
+    passed = [s for s in slots if s <= hhmm]
+    if passed and done.get(passed[-1]) != today:
+        return passed[-1]
+    return None
+
+
+def _mark_heartbeat_slot(slot: str, now: datetime) -> None:
+    data = _read_slots()
+    today = now.date().isoformat()
+    for s in list(data) + [slot]:
+        if s <= slot:
+            data[s] = today  # earlier slots missed today are covered by this run
+    _write_slots(data)
 
 
 def _in_quiet_hours(now: datetime, window: list[str] | None) -> bool:

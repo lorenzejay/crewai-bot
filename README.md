@@ -3,14 +3,14 @@
 A personal engineering bot that works while you don't. Built on CrewAI's
 **conversational Agent**, it reaches GitHub, the web (Exa) and coding sandboxes
 (Daytona) through **Composio**, texts you from its own iMessage number, and
-wakes on its own every 30 minutes to check what needs you.
+sends a daily brief (08:30 by default) of what needs you.
 
 Every action it takes passes a permission gate written in code, not in a prompt.
 See [SECURITY.md](SECURITY.md) for the threat model.
 
 ```text
 you (terminal or iMessage) ─┐
-heartbeat, every 30 min ────┼─▶ one turn at a time ─▶ Agent (Claude) ─▶ permission gate ─▶ Composio ─▶ Exa · GitHub · Daytona
+daily brief, 08:30 ─────────┼─▶ one turn at a time ─▶ Agent (Claude) ─▶ permission gate ─▶ Composio ─▶ Exa · GitHub · Daytona
 GitHub events (triggers) ───┤                                    │
 nightly memory "dream" ─────┘                                    └─▶ reply: terminal · iMessage · outbox
 ```

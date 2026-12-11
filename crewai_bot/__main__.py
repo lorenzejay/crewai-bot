@@ -16,6 +16,7 @@ import logging
 import os
 import signal
 import threading
+import time
 from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
@@ -135,6 +136,11 @@ def main() -> None:
     from crewai_bot.runtime import TURN_LOCK, turn
 
     cfg = load_config()
+    if cfg.raw.get("timezone"):
+        # Schedules, quiet hours and timestamps use local time. Containers run
+        # in UTC, so the user's timezone comes from bot.json.
+        os.environ["TZ"] = cfg.raw["timezone"]
+        time.tzset()
     history.prune(int(cfg.raw.get("history", {}).get("retention_days", 90)))
     tracing = observability.setup()
     amp_tracing = observability.setup_amp()
@@ -182,7 +188,11 @@ def main() -> None:
     print(
         f"crewai-bot · Composio user '{cfg.user_id}' · "
         + (
-            f"heartbeat every {hb.get('every_minutes', 30)} min"
+            (
+                f"daily brief at {', '.join([hb['at']] if isinstance(hb['at'], str) else hb['at'])}"
+                if hb.get("at")
+                else f"heartbeat every {hb.get('every_minutes', 30)} min"
+            )
             if not args.no_proactive and hb.get("enabled", True)
             else "proactive off"
         )

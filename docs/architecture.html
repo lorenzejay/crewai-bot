@@ -71,7 +71,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
 
   <rect x="20" y="150" width="210" height="64" class="pl"/>
   <text x="34" y="174" class="t">Heartbeat</text>
-  <text x="34" y="194" class="s">every 30 min · HEARTBEAT.md</text>
+  <text x="34" y="194" class="s">daily 08:30 · HEARTBEAT.md</text>
   <text x="34" y="208" class="m">quiet 23:00–07:00</text>
 
   <rect x="20" y="236" width="210" height="64" class="pl"/>
@@ -296,7 +296,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
         <tbody>
           <tr><td>You, in the terminal</td><td>attended</td><td>y/N prompt</td><td>terminal</td></tr>
           <tr><td>You, by iMessage</td><td>remote</td><td>queued</td><td>the same iMessage chat</td></tr>
-          <tr><td>Heartbeat, every 30 min</td><td>unattended</td><td>queued</td><td>every channel, or silence on <code>HEARTBEAT_OK</code></td></tr>
+          <tr><td>Daily brief (heartbeat), 08:30</td><td>unattended</td><td>queued</td><td>every channel, or silence on <code>HEARTBEAT_OK</code></td></tr>
           <tr><td>GitHub event (trigger)</td><td>unattended</td><td>queued</td><td>every channel, or silence on <code>NO_ACTION</code></td></tr>
           <tr><td>Dream, 03:00</td><td>unattended</td><td>none: it rewrites <code>MEMORY.md</code></td><td>log only</td></tr>
         </tbody>
@@ -379,7 +379,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
     <section>
       <h2>A heartbeat, step by step</h2>
       <ol>
-        <li>The scheduler sees 30 minutes have passed outside quiet hours and queues a <code>heartbeat</code> job.</li>
+        <li>The scheduler sees it is past 08:30 and today's brief hasn't run, and queues a <code>heartbeat</code> job.</li>
         <li>The worker takes the turn lock in <b>unattended</b> mode and sends the agent the checklist from <code>HEARTBEAT.md</code>, marked as coming from the scheduler.</li>
         <li>The agent checks <code>memory_search</code> for what it already reported, then uses <code>composio_search</code> to find GitHub tools and <code>composio_execute</code> to read PRs, reviews and CI.</li>
         <li>Reads pass the gate. Any write it tries, such as a comment, is queued in <code>approvals.json</code> instead of running.</li>
