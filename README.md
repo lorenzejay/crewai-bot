@@ -41,15 +41,18 @@ History older than 90 days is pruned (`bot.json` → `history`).
 
 You need [uv](https://docs.astral.sh/uv/), an Anthropic API key, and a
 [Composio](https://composio.dev) project API key (`ak_...`) with Exa, GitHub and
-Daytona connected.
+Daytona connected. For real texts locally, also [ngrok](https://ngrok.com)
+(signed in) and the Linq keys (see [iMessage](#imessage)).
 
 ```sh
 cp .env.example .env        # fill in the keys; never commit .env
 uv sync
-uv run python -m crewai_bot             # chat (+ webhook, in dry-run)
-uv run python -m crewai_bot --daemon    # no chat prompt
+uv run python -m crewai_bot             # chat in the terminal (iMessage in dry-run)
+uv run python scripts/dev_imessage.py   # chat + real iMessage: text "dev: ..." to reach it
 uv run pytest                           # unit tests: no keys, no network
 ```
+
+Add `--daemon` to either run command for no chat prompt.
 
 Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 `.data/memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
@@ -94,8 +97,9 @@ texts, and you can text back. Text `approvals`, `approve <id>`, `deny <id>` or
    own number, the only one the bot will talk to).
 2. Create a Linq webhook for `message.received` pointing at
    `https://<host>/linq?version=2026-02-03`, and set `LINQ_WEBHOOK_SECRET` to its
-   signing secret. Locally, `ngrok http 8787` gives you a host; in production,
-   Terraform prints the URL.
+   signing secret. In production, Terraform prints the URL. Locally you don't
+   create one by hand: `scripts/dev_imessage.py` adds a temporary second webhook
+   through ngrok and removes it on exit (see [Environments](#environments)).
 
 ## Deploy to AWS
 
