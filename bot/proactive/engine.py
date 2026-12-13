@@ -45,6 +45,27 @@ from bot.proactive.schedule import due_slot, in_quiet_hours, init_slots, mark_sl
 log = logging.getLogger(__name__)
 
 
+# Billing errors: retrying cannot help until someone adds credits.
+_NO_CREDITS = (
+    "credit balance",
+    "insufficient credit",
+    "insufficient_quota",
+    "out of credits",
+    "billing",
+)
+
+
+def out_of_credits(exc: BaseException | None) -> bool:
+    """True if this error (or one it wraps) says the model account is out of credits."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if any(s in str(exc).lower() for s in _NO_CREDITS):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 @dataclass(order=True)
 class Job:
     priority: int
@@ -66,6 +87,12 @@ class ProactiveEngine:
             time.monotonic()
         )  # first heartbeat one interval after start
         self._dream_queued = False
+        # Tonight's dream attempts: a failed dream is retried a few times, spaced
+        # out, then left until tomorrow (instead of re-queued every 20 seconds).
+        self._dream_day: Any = None
+        self._dream_tries = 0
+        self._dream_next = 0.0
+        self._last_alert: dict[str, float] = {}  # error text -> when you were told
 
     # --- lifecycle --------------------------------------------------------------
     def start_worker(self) -> None:
@@ -123,9 +150,21 @@ class ProactiveEngine:
             if dr.get("enabled", True) and now.strftime("%H:%M") >= dr.get(
                 "at", "03:00"
             ):
-                if memory.last_dream_date() != now.date() and not self._dream_queued:
+                if (
+                    memory.last_dream_date() != now.date()
+                    and not self._dream_queued
+                    and self._dream_allowed(now)
+                ):
                     self._dream_queued = True
                     self.enqueue("dream")
+
+    def _dream_allowed(self, now: datetime) -> bool:
+        if self._dream_day != now.date():
+            self._dream_day, self._dream_tries, self._dream_next = now.date(), 0, 0.0
+        return (
+            self._dream_tries < int(self.cfg.dream.get("max_attempts", 3))
+            and time.monotonic() >= self._dream_next
+        )
 
     # --- events ---------------------------------------------------------------------
     def _start_triggers(self) -> None:
@@ -159,12 +198,64 @@ class ProactiveEngine:
     # --- worker -----------------------------------------------------------------------
     def _worker(self) -> None:
         while not self._stop.is_set():
-            job = self.jobs.get()
-            try:
-                self._run(job)
-            except Exception as exc:
-                log.exception("proactive %s failed", job.kind)
-                channels.get().notify(f"{job.kind} failed: {exc}", title="Bot error")
+            self._handle(self.jobs.get())
+
+    def _handle(self, job: Job) -> None:
+        try:
+            self._run(job)
+        except Exception as exc:
+            log.exception("proactive %s failed", job.kind)
+            if out_of_credits(exc):
+                # Every job fails the same way: one message a day, not one per job.
+                self._alert(
+                    "Out of model credits, so background jobs are failing. "
+                    f"Add credits to resume. ({exc})",
+                    key="out_of_credits",
+                    every=24 * 3600,
+                )
+            else:
+                self._alert(f"{job.kind} failed: {exc}")
+
+    def _alert(self, text: str, *, key: str | None = None, every: int = 3600) -> None:
+        """Tell you about a failure, but the same failure at most once per ``every``."""
+        key = key or text
+        now = time.monotonic()
+        if now - self._last_alert.get(key, -1e9) < every:
+            log.info("not re-sending: %s", text)
+            return
+        self._last_alert[key] = now
+        channels.get().notify(text, title="Bot error")
+
+    def _run_dream(self) -> None:
+        # Count the attempt and set the next allowed time before running, so the
+        # scheduler cannot queue a second dream while this one is still going.
+        self._dream_allowed(datetime.now())
+        self._dream_tries += 1
+        self._dream_next = (
+            time.monotonic() + int(self.cfg.dream.get("retry_minutes", 60)) * 60
+        )
+        self._dream_queued = False
+        tries = int(self.cfg.dream.get("max_attempts", 3))
+        try:
+            with turn("unattended"), observability.span("dream") as sp:
+                summary = memory.dream(
+                    self.agent.llm, days=int(self.cfg.dream.get("days_to_fold", 7))
+                )
+                sp.output(summary)
+        except Exception as exc:
+            if out_of_credits(exc):
+                self._dream_tries = tries  # no retries tonight: they would fail too
+                raise
+            if self._dream_tries < tries:
+                log.warning(
+                    "dream attempt %d/%d failed, retrying later: %s",
+                    self._dream_tries, tries, exc,
+                )
+                return
+            raise RuntimeError(
+                f"{exc} (gave up after {tries} attempts; next try tomorrow)"
+            ) from exc
+        log.info("dream: %s", summary)
 
     def run_now(self, kind: str) -> None:
         self._run(Job(0, kind, {}))
@@ -203,13 +294,7 @@ class ProactiveEngine:
             log.warning("%s skipped: daily background budget reached", job.kind)
             return
         if job.kind == "dream":
-            self._dream_queued = False
-            with turn("unattended"), observability.span("dream") as sp:
-                summary = memory.dream(
-                    self.agent.llm, days=int(self.cfg.dream.get("days_to_fold", 7))
-                )
-                sp.output(summary)
-            log.info("dream: %s", summary)
+            self._run_dream()
             return
 
         if job.kind == "imessage":

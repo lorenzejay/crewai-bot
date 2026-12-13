@@ -32,7 +32,9 @@
     "dream": {
       "enabled": true,
       "at": "03:00",
-      "days_to_fold": 7
+      "days_to_fold": 7,
+      "max_attempts": 3,
+      "retry_minutes": 60
     },
     "triggers": {
       "enabled": true,
