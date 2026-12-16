@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -1732,7 +1732,7 @@ wheels = [
 
 [[package]]
 name = "opentelemetry-instrumentation-anthropic"
-version = "0.63.1"
+version = "0.64.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
@@ -1740,9 +1740,9 @@ dependencies = [
     { name = "opentelemetry-semantic-conventions" },
     { name = "opentelemetry-semantic-conventions-ai" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ee/fa/72fc5fe1e8a73545588489a12717d9d6421e0aa550f4f208d487839be057/opentelemetry_instrumentation_anthropic-0.63.1.tar.gz", hash = "sha256:7f3c4b5827d9136c39a412b6c5c81caa5a3fa0385381e9c60e15126ebfbe3f54", size = 699716, upload-time = "2026-11-16T19:12:08.974Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a2/d3/2c49e7b8d8d4a9dc217479d35257df41bbe1500a99c34beb65bb9d927bbb/opentelemetry_instrumentation_anthropic-0.64.0.tar.gz", hash = "sha256:200eb9d7853c38c8353b09a63c61549495949979e2694e6b8efe458feeb3acbb", size = 691170, upload-time = "2026-12-10T07:45:47.376Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/70/0b11b1ea560623d58ec7b1c222685a344ef46a3ea753d5a0c3e0078ad0c0/opentelemetry_instrumentation_anthropic-0.63.1-py3-none-any.whl", hash = "sha256:0a5faeebdc43f8f8b256107443c8be714d03a0fffed0609f051b452541dc9fea", size = 19770, upload-time = "2026-11-16T19:11:27.572Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/0c/966fa1d5d656d605f5d5b9dedeec3cf3a49137db35de239f7905704156a8/opentelemetry_instrumentation_anthropic-0.64.0-py3-none-any.whl", hash = "sha256:8a87ac18ebdd54abaabe663fcbf306c357a0a50872b1acac4aa77ebf20de6fc1", size = 19830, upload-time = "2026-12-10T07:45:11.284Z" },
 ]
 
 [[package]]
