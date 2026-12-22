@@ -58,13 +58,14 @@ Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 
 ### Environments
 
-`CREWAI_BOT_ENV` is `dev` by default; only the server sets `prod`.
+`CREWAI_BOT_ENV` is `dev` by default. Set `prod` only where the bot really lives: a
+server, or [your own machine](#run-it-for-real-on-your-own-machine).
 
-| | dev (your laptop) | prod (the server) |
+| | dev | prod |
 |---|---|---|
 | Settings | `config/bot.json` with `config/bot.dev.json` layered over it | `config/bot.json` |
-| Data | `.data/` (gitignored) | `/data` volume |
-| Secrets | `.env` | SSM Parameter Store |
+| Data | `.data/` (gitignored) | `/data` volume on the server, `.data/` on your machine |
+| Secrets | `.env` | SSM Parameter Store on the server, `.env` on your machine |
 | Daily brief, dream, triggers | off; run them with `/heartbeat`, `/dream` | on |
 | iMessage | dry-run: reports are printed, no texts received (change it below) | on, once `KEIKI_API_KEY` is set |
 | Braintrust project | `crewai-bot-dev` | `crewai-bot` |
@@ -135,7 +136,27 @@ To try another model, change `llm.model` to `openrouter/<name>`. Two things to k
 - `data_collection: deny` keeps requests away from providers that store or train on
   prompts. The bot sends your memory and private GitHub content, so leave it on.
 
+## Run it for real on your own machine
+
+Nothing needs to reach the bot from outside, so it can live on a laptop or a Mac mini
+instead of a server. Fill in `.env`, add `CREWAI_BOT_ENV=prod` to it, and run:
+
+```sh
+uv run python -m bot            # add --daemon for no chat prompt
+```
+
+That turns on the daily brief, the dream, triggers and real texts. While the machine
+sleeps the bot does too: texts wait at Keiki for up to 24 hours, and a missed brief runs
+when it is back (outside quiet hours). GitHub events that fire meanwhile may be missed.
+On a Mac, `caffeinate -i` before the command keeps it from idling to sleep.
+
+Run one real bot at a time. If one is on AWS, stop it first, and remove the
+`AWS_DEPLOY_ROLE_ARN` repository variable so pushes to `main` no longer deploy there.
+
 ## Deploy to AWS
+
+Optional: only for a bot that must run while your machine is off.
+
 
 One Graviton instance (`t4g.micro`, about $11/month) runs the bot. No SSH, secrets in SSM Parameter Store, deploys from GitHub
 Actions over OIDC. Everything is in `deploy/`.
