@@ -5,11 +5,11 @@ description = "A proactive CrewAI bot powered by Composio (Exa, GitHub, Daytona)
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
-    "crewai[anthropic]>=1.15.50,<2.0.0",
+    "crewai>=1.15.50,<2.0.0",
     "composio>=0.35.1,<0.36",
     "python-dotenv>=1.2.2",
     "braintrust[otel]",
-    "opentelemetry-instrumentation-anthropic",
+    "opentelemetry-instrumentation-openai",
     "httpx>=0.27",
 ]
 

@@ -46,7 +46,7 @@ def build_agent(cfg=None):
 
         conf = cfg.raw.get("history", {})
         thread = history.transcript(
-            limit=int(conf.get("restore_messages", 40)),
+            limit=int(conf.get("restore_messages", 20)),
             hours=int(conf.get("restore_hours", 36)),
         )
         if thread:
@@ -95,7 +95,7 @@ class Session:
 
     def due(self) -> bool:
         conf = self.cfg.session
-        if self.turns >= int(conf.get("max_turns", 80)):
+        if self.turns >= int(conf.get("max_turns", 30)):
             return True
         hh, mm = (int(x) for x in conf.get("rotate_daily_at", "03:00").split(":"))
         now = datetime.now()
@@ -164,6 +164,10 @@ def main() -> None:
             reply = session.agent.handle_turn(message)
             text = getattr(reply, "raw", str(reply))
             sp.output(text)
+            usage = getattr(reply, "usage_metrics", None)
+            if usage:
+                sp.meta(usage=json.dumps(usage, default=str))
+                logging.getLogger(__name__).info("turn:%s used %s", kind, usage)
         return text
 
     engine = ProactiveEngine(agent, cfg, run_turn)
@@ -174,9 +178,13 @@ def main() -> None:
 
     imessage_conf = cfg.imessage
     if imessage_conf["enabled"]:
-        from channels.imessage import start_webhook_server
-
-        start_webhook_server(imessage_conf, lambda msg: engine.enqueue("imessage", msg))
+        channels.get().imessage.start(
+            lambda msg: engine.enqueue("imessage", msg),
+            on_refused=lambda why: channels.get().notify(
+                f"Texts are not being received: {why}. Fix KEIKI_API_KEY and restart.",
+                title="iMessage stopped",
+            ),
+        )
 
     if args.daemon:
         print(

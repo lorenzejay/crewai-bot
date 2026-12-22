@@ -100,7 +100,8 @@ Fold the new daily notes into it. Rules:
 - Drop chatter, one-off tool output and anything resolved and no longer useful.
 - Merge duplicates; newer information wins over older.
 - Keep it under ~300 lines, organized under clear markdown headings.
-- Return ONLY the full new MEMORY.md content.
+- Return ONLY the full new MEMORY.md content, then this line by itself:
+{end}
 
 <current MEMORY.md>
 {memory}
@@ -110,6 +111,11 @@ Fold the new daily notes into it. Rules:
 {notes}
 </new daily notes>
 """
+
+
+# Proof the model finished: a reply cut off at the output limit would otherwise
+# replace MEMORY.md with its first half.
+_DREAM_END = "<!-- end of memory -->"
 
 
 def last_dream_date() -> date | None:
@@ -141,7 +147,7 @@ def dream(llm: Any, days: int = 7) -> str:
             {
                 "role": "user",
                 "content": DREAM_PROMPT.format(
-                    memory=current, notes="\n\n".join(notes)
+                    memory=current, notes="\n\n".join(notes), end=_DREAM_END
                 ),
             }
         ]
@@ -149,6 +155,10 @@ def dream(llm: Any, days: int = 7) -> str:
     new = str(new).strip()
     if not new:
         return "Dream produced nothing; MEMORY.md unchanged."
+    new, finished, _ = new.partition(_DREAM_END)
+    new = new.strip()
+    if not finished or not new:
+        raise RuntimeError("the new MEMORY.md came back incomplete; kept the old one")
 
     HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     if current:

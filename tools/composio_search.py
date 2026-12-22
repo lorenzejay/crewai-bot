@@ -2,6 +2,15 @@ from crewai.tools import BaseTool
 from pydantic import BaseModel, Field
 
 
+# Parts of a search result the bot cannot use, left out to save tokens: Composio's
+# own session and clock, and snippets for its sandbox (the bot uses Daytona).
+_UNUSED = {
+    "session": True,
+    "time_info": True,
+    "results": {"__all__": {"reference_workbench_snippets"}},
+}
+
+
 class ComposioSearchInput(BaseModel):
     use_case: str = Field(
         description=(
@@ -34,6 +43,6 @@ class ComposioSearchTool(BaseTool):
             except Exception as exc:
                 out = f'{{"error": "composio search failed: {exc}"}}'
             else:
-                out = result.model_dump_json(exclude_none=True)
+                out = result.model_dump_json(exclude_none=True, exclude=_UNUSED)
             sp.output(out)
         return out

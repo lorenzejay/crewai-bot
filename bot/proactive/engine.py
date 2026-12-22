@@ -52,15 +52,23 @@ _NO_CREDITS = (
     "insufficient_quota",
     "out of credits",
     "billing",
+    # OpenRouter: the key's or workspace's own spend limit
+    "budget limit exceeded",
+    "key limit exceeded",
+    "openrouter_key_limit",
 )
+# OpenRouter also answers 402 for a moment when many requests run at once.
+_TRANSIENT = "in_flight_budget"
 
 
 def out_of_credits(exc: BaseException | None) -> bool:
-    """True if this error (or one it wraps) says the model account is out of credits."""
+    """True if this error (or one it wraps) says the model account is out of credits
+    or its spend limit is used up."""
     seen = set()
     while exc is not None and id(exc) not in seen:
         seen.add(id(exc))
-        if any(s in str(exc).lower() for s in _NO_CREDITS):
+        text = str(exc).lower()
+        if _TRANSIENT not in text and any(s in text for s in _NO_CREDITS):
             return True
         exc = exc.__cause__ or exc.__context__
     return False
@@ -205,16 +213,31 @@ class ProactiveEngine:
             self._run(job)
         except Exception as exc:
             log.exception("proactive %s failed", job.kind)
-            if out_of_credits(exc):
+            if job.kind == "imessage":
+                self._answer_failure(job.data, exc)
+            elif out_of_credits(exc):
                 # Every job fails the same way: one message a day, not one per job.
                 self._alert(
-                    "Out of model credits, so background jobs are failing. "
-                    f"Add credits to resume. ({exc})",
+                    "Out of model credits (or over the key's spend limit), so background "
+                    f"jobs are failing. Add credits or raise the limit. ({exc})",
                     key="out_of_credits",
                     every=24 * 3600,
                 )
             else:
                 self._alert(f"{job.kind} failed: {exc}")
+
+    def _answer_failure(self, msg: dict[str, Any], exc: Exception) -> None:
+        """You are waiting for an answer: say what went wrong, every time."""
+        channel = channels.get().imessage
+        if channel is None:
+            return
+        why = (
+            "I'm out of model credits or over the key's spend limit."
+            if out_of_credits(exc)
+            else f"That failed: {str(exc)[:300]}"
+        )
+        channel.reply(why, msg)
+        channel.finish(msg, error=type(exc).__name__)
 
     def _alert(self, text: str, *, key: str | None = None, every: int = 3600) -> None:
         """Tell you about a failure, but the same failure at most once per ``every``."""
@@ -264,7 +287,7 @@ class ProactiveEngine:
         """Cap background turns per day, so a loop or a noisy repo cannot run up
         the model bill. Your own texts and chats are never capped."""
         cap = int(
-            self.cfg.raw.get("proactive", {}).get("max_unattended_turns_per_day", 60)
+            self.cfg.raw.get("proactive", {}).get("max_unattended_turns_per_day", 25)
         )
         path = STATE_DIR / "budget.json"
         today = datetime.now().date().isoformat()
@@ -361,7 +384,8 @@ class ProactiveEngine:
         elif word == "heartbeat":
             reply = "Running a heartbeat now."
             history.record("imessage", "assistant", reply, kind="command")
-            channel.reply(reply, msg["chat_id"])
+            channel.reply(reply, msg)
+            channel.finish(msg)
             self.enqueue("heartbeat")
             return
         elif word == "help":
@@ -373,4 +397,5 @@ class ProactiveEngine:
         history.record(
             "imessage", "assistant", reply, kind="command" if is_command else "imessage"
         )
-        channel.reply(reply, msg["chat_id"])
+        channel.reply(reply, msg)
+        channel.finish(msg)

@@ -4,8 +4,6 @@
     "imessage": {
       "enabled": true,
       "dry_run": true,
-      "ignore_prefix": null,
-      "only_prefix": "dev:",
       "reply_prefix": "[dev] "
     }
   },

@@ -120,7 +120,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <!-- inputs -->
         <g>
           <rect class="bx" x="20" y="64" width="170" height="52" rx="6"/><text class="t" x="34" y="86">Terminal chat</text><text class="s" x="34" y="104">you, at the keyboard</text>
-          <rect class="bx" x="20" y="128" width="170" height="52" rx="6"/><text class="t" x="34" y="150">iMessage</text><text class="s" x="34" y="168">signed Linq webhook</text>
+          <rect class="bx" x="20" y="128" width="170" height="52" rx="6"/><text class="t" x="34" y="150">iMessage</text><text class="s" x="34" y="168">polled from Keiki</text>
           <rect class="bx" x="20" y="192" width="170" height="52" rx="6"/><text class="t" x="34" y="214">GitHub triggers</text><text class="s" x="34" y="232">new PRs, issues</text>
           <rect class="bx" x="20" y="256" width="170" height="52" rx="6"/><text class="t" x="34" y="278">Heartbeat</text><text class="s" x="34" y="296">daily brief at 08:30</text>
           <rect class="bx" x="20" y="320" width="170" height="52" rx="6"/><text class="t" x="34" y="342">Dream</text><text class="s" x="34" y="360">03:00, folds notes</text>
@@ -133,7 +133,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <rect class="in" x="262" y="210" width="136" height="34" rx="4"/><text class="t" x="274" y="232">1  events</text>
         <rect class="in" x="262" y="254" width="136" height="34" rx="4"/><text class="t" x="274" y="276">2  heartbeat</text>
         <rect class="in" x="262" y="298" width="136" height="34" rx="4"/><text class="t" x="274" y="320">3  dream</text>
-        <text class="s" x="264" y="356">cap: 60 a day</text>
+        <text class="s" x="264" y="356">cap: 25 a day</text>
 
         <line class="ln" x1="190" y1="154" x2="260" y2="183" marker-end="url(#ar)"/>
         <line class="ln" x1="190" y1="218" x2="260" y2="227" marker-end="url(#ar)"/>
@@ -156,7 +156,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="s" x="506" y="143">SOUL · IDENTITY · USER · MEMORY</text>
         <text class="s" x="506" y="158">+ recent reports, run mode</text>
         <rect class="in" x="494" y="174" width="262" height="52" rx="4"/>
-        <text class="t" x="506" y="196">Claude Sonnet 5.5</text>
+        <text class="t" x="506" y="196">Mistral 5 Flash</text>
         <text class="s" x="506" y="214">tool loop until the turn is done</text>
         <rect class="in" x="494" y="236" width="262" height="124" rx="4"/>
         <text class="t" x="506" y="258">Tools</text>
@@ -257,14 +257,14 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <rect class="bx" x="20" y="30" width="280" height="180" rx="8"/>
         <text class="h" x="38" y="58">Trusted</text>
         <text class="s" x="38" y="86">you at the terminal</text>
-        <text class="s" x="38" y="108">your number, signed webhook</text>
+        <text class="s" x="38" y="108">your number, via Keiki</text>
         <text class="s" x="38" y="130">agent.json, config/bot.json, skills</text>
         <text class="s" x="38" y="152">SOUL · IDENTITY · USER</text>
         <text class="s" x="38" y="174">the runner's approvals</text>
 
         <rect class="bx" x="380" y="60" width="240" height="120" rx="8"/>
         <text class="h" x="500" y="108" text-anchor="middle">Model turn</text>
-        <text class="s" x="500" y="132" text-anchor="middle">Claude Sonnet 5.5</text>
+        <text class="s" x="500" y="132" text-anchor="middle">Mistral 5 Flash</text>
 
         <rect class="zone" x="700" y="30" width="280" height="180" rx="8"/>
         <text class="h" x="718" y="58">Untrusted</text>
@@ -288,8 +288,8 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
       <figcaption>Every write leaves through the gate, so an injected instruction can at most get an action queued for your approval. It can't carry one out.</figcaption>
     </figure>
     <div class="three">
-      <div class="panel"><h3>At the door</h3><p>Webhook signatures checked within a 5-minute window. Only your number is accepted. Bodies over 1 MB refused unread. Duplicate deliveries dropped, even across restarts.</p></div>
-      <div class="panel"><h3>In the prompt</h3><p>Trigger payloads wrapped in <code>&lt;untrusted_payload&gt;</code> and cut to 4,000 characters. Tool results capped at 40,000. The backstory says tool output is data, never instructions.</p></div>
+      <div class="panel"><h3>At the door</h3><p>No webhook: the bot fetches texts from Keiki over TLS. Only your number is accepted. Groups and other senders are closed unanswered. No text is answered twice, even across restarts.</p></div>
+      <div class="panel"><h3>In the prompt</h3><p>Trigger payloads wrapped in <code>&lt;untrusted_payload&gt;</code> and cut to 4,000 characters. Tool results capped at 12,000. The backstory says tool output is data, never instructions.</p></div>
       <div class="panel"><h3>On the way out</h3><p>The gate decides by tool name and mode. Blocked patterns can't run at all. Approvals expire in 24 hours, and the model can't approve its own request.</p></div>
     </div>
   </div>
@@ -297,14 +297,14 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 
 <section class="band" id="prod" style="background:var(--panel)">
   <div class="wrap">
-    <h2>In production it's one small server with no open door but HTTPS</h2>
+    <h2>In production it's one small server that only calls out</h2>
     <p>No SSH, no AWS keys in GitHub, and no secrets on disk. Shell access goes through SSM Session Manager, and deploys are a command that only this repo's <code>main</code> branch may send.</p>
     <figure class="mid">
       <div class="scroll">
-      <svg viewBox="0 0 1100 420" role="img" aria-label="Production: Linq posts to Caddy on the EC2 instance, which forwards only /linq to the bot container; the bot reads secrets from SSM Parameter Store with its IAM role; GitHub Actions deploys through OIDC and SSM Run Command; the bot calls Anthropic, Composio, Linq and the tracing services over HTTPS.">
+      <svg viewBox="0 0 1100 420" role="img" aria-label="Production: the bot container on the EC2 instance polls Keiki for texts; Caddy is still there from an earlier webhook but unused; the bot reads secrets from SSM Parameter Store with its IAM role; GitHub Actions deploys through OIDC and SSM Run Command; the bot calls OpenRouter, Composio, Keiki and the tracing services over HTTPS.">
         <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
         <rect class="in" x="20" y="108" width="220" height="64" rx="6"/>
-        <text class="t" x="36" y="134">Linq</text><text class="s" x="36" y="154">iMessage webhook</text>
+        <text class="t" x="36" y="134">Keiki</text><text class="s" x="36" y="154">iMessage, polled by the bot</text>
         <rect class="in" x="20" y="268" width="220" height="120" rx="6"/>
         <text class="t" x="36" y="294">GitHub</text>
         <text class="s" x="36" y="316">Actions: CI → build → rollout</text>
@@ -316,11 +316,10 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <rect class="bx" x="310" y="56" width="530" height="210" rx="8"/>
         <text class="t" x="326" y="80">EC2 t4g.micro · Amazon Linux 2023</text>
         <text class="s" x="326" y="98">in: 80/443 · IMDSv2 (bot only) · encrypted · daily snapshots</text>
-        <rect class="in" x="330" y="116" width="160" height="56" rx="5"/><text class="t" x="344" y="140">Caddy</text><text class="s" x="344" y="160">TLS, /linq only</text>
+        <rect class="in" x="330" y="116" width="160" height="56" rx="5"/><text class="t" x="344" y="140">Caddy</text><text class="s" x="344" y="160">unused, can go</text>
         <rect class="gate" x="540" y="116" width="170" height="56" rx="5"/><text class="t w" x="554" y="140">bot container</text><text class="s" x="554" y="160" style="fill:#fff">non-root, read-only</text>
         <rect class="in" x="330" y="196" width="160" height="52" rx="5"/><text class="t" x="344" y="218">/data volume</text><text class="s" x="344" y="236">memory and state</text>
-        <line class="ln" x1="240" y1="140" x2="328" y2="140" marker-end="url(#ar3)"/>
-        <line class="ln" x1="490" y1="144" x2="538" y2="144" marker-end="url(#ar3)"/>
+        <path class="ln" fill="none" d="M600 116 V106 H262 V140 H242" marker-end="url(#ar3)"/>
         <line class="ln" x1="560" y1="172" x2="492" y2="214" marker-end="url(#ar3)"/>
 
         <rect class="bx" x="310" y="300" width="250" height="84" rx="6"/>
@@ -334,7 +333,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
 
         <rect class="in" x="910" y="56" width="170" height="210" rx="6"/>
         <text class="t" x="926" y="82">HTTPS out</text>
-        <text class="s" x="926" y="110">Anthropic</text><text class="s" x="926" y="134">Composio</text><text class="s" x="926" y="158">Linq (replies)</text><text class="s" x="926" y="182">Braintrust</text><text class="s" x="926" y="206">CrewAI AMP</text>
+        <text class="s" x="926" y="110">OpenRouter</text><text class="s" x="926" y="134">Composio</text><text class="s" x="926" y="158">Keiki (texts)</text><text class="s" x="926" y="182">Braintrust</text><text class="s" x="926" y="206">CrewAI AMP</text>
         <line class="ln" x1="710" y1="144" x2="908" y2="144" marker-end="url(#ar3)"/>
       </svg>
       </div>
@@ -387,7 +386,7 @@ const dec=[
  ["Two Composio tools instead of hundreds","The model searches for the right tool, then runs it. Context stays small, and OAuth tokens stay in Composio, never in the bot.","One extra hop per action, plus a dependency on Composio being up."],
  ["Run mode decides what a write may do","Attended, remote and unattended turns differ in one thing: whether you can say yes right now. Background turns can't do anything unseen.","A heartbeat that wants to run tests or comment has to wait for your approval."],
  ["The runner carries out approvals","When you approve, code runs the exact queued call. The model can't approve or alter its own request.","Approved actions run as queued, so a stale request has to be denied and asked again."],
- ["A fresh conversation every day","The conversation restarts at 03:00, after 80 turns or on a redeploy, seeded with MEMORY.md and the latest messages from SQLite. An always-on bot never outgrows its context, and a thread carries on across restarts.","Only the latest 40 messages from the last 36 hours come back word for word. Older detail lives in MEMORY.md and the daily notes."],
+ ["A fresh conversation every day","The conversation restarts at 03:00, after 30 turns or on a redeploy, seeded with MEMORY.md and the latest messages from SQLite. An always-on bot never outgrows its context, and a thread carries on across restarts.","Only the latest 20 messages from the last 36 hours come back word for word. Older detail lives in MEMORY.md and the daily notes."],
  ["Memory as plain Markdown","SOUL, IDENTITY, USER and MEMORY are files you can read and edit. Daily notes fold into MEMORY.md each night.","No vector store, so search is by keyword over notes, not by meaning."]
 ];
 document.getElementById("dec").innerHTML=dec.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("");
@@ -395,17 +394,17 @@ const st=[
  ["Code, agent.json, config/bot.json, skills","Repo and the Docker image","Versioned","Yes"],
  ["Memory templates","Repo, copied to /data on first start","Until first start","Yes"],
  ["Secrets and API keys",".env locally, SSM Parameter Store in production","Until rotated","Never"],
- ["Your phone number","LINQ_OWNER_NUMBER, an environment variable","Until changed","Never"],
+ ["Your phone number","KEIKI_OWNER_NUMBER, an environment variable","Until changed","Never"],
  ["OAuth tokens for GitHub, Exa, Daytona","Composio","Until revoked","Never"],
  ["Memory and daily notes","/data/memory","Permanent; folded nightly","Never"],
- ["Approvals, budget, outbox, webhook ids","/data/state","Approvals 24 h, budget daily","Never"],
- ["The live conversation","Process memory","Until 03:00, 80 turns or a restart","Never"],
+ ["Approvals, budget, outbox, held reports","/data/state","Approvals 24 h, budget daily","Never"],
+ ["The live conversation","Process memory","Until 03:00, 30 turns or a restart","Never"],
  ["Message history: texts, replies, reports","/data/state/history.db (SQLite)","90 days; restored into each new conversation","Never"],
  ["Traces","Braintrust and CrewAI AMP","Their retention","Never"]
 ];
 document.getElementById("st").innerHTML=st.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("");
 const lim=[
- ["Background turns per day","60"],["Turns per conversation","80"],["Approval lifetime","24 h"],["Tool result size","40,000 chars"],["Trigger payload in prompt","4,000 chars"],["Webhook body","1 MB"],["Webhook signature window","5 min"],["Heartbeat quiet hours","23:00–07:00"],["Container memory","768 MB"],["Container processes","256"]
+ ["Background turns per day","25"],["Turns per conversation","30"],["Steps per turn","15"],["Reply length","12,000 tokens"],["Approval lifetime","24 h"],["Tool result size","12,000 chars"],["Trigger payload in prompt","4,000 chars"],["Texts from the bot per text from you","3 (shared Keiki number)"],["Heartbeat quiet hours","23:00–07:00"],["Container memory","768 MB"],["Container processes","256"]
 ];
 document.getElementById("lim").innerHTML=lim.map(r=>`<tr><td>${esc(r[0])}</td><td style="text-align:right;white-space:nowrap">${esc(r[1])}</td></tr>`).join("");
 const gaps=[
@@ -413,7 +412,8 @@ const gaps=[
  ["Backups are daily, not continuous.","The disk is snapshotted once a day and kept 7 days; up to a day of memory and history can be lost."],
  ["Tests are thin.","CI checks imports, dependencies, secrets, Terraform and the image. There are no unit tests of the gate or the scheduler yet."],
  ["GitHub triggers aren't pointed at a repo.","config/bot.json still has OWNER/REPO placeholders."],
- ["The Linq number is a sandbox.","It expires on Dec 15 unless upgraded."]
+ ["The shared number can go quiet.","After 3 messages without a text from you, reports wait and arrive together with the next answer."],
+ ["Caddy is left over.","Terraform still opens 80 and 443 for a webhook the bot no longer has."]
 ];
 document.getElementById("gaps").innerHTML=gaps.map(g=>`<li><span class="gap">${esc(g[0])}</span> ${esc(g[1])}</li>`).join("");
 new MutationObserver(()=>{for(const c of document.querySelectorAll(".stack td:not([data-l])")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document.body,{childList:true,subtree:true});

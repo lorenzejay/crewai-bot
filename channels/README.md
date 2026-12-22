@@ -8,6 +8,6 @@ and `build()`, which turns channels on from `config/bot.json` → `channels`.
 | `terminal.py` | Prints reports; asks y/N for writes in chat |
 | `outbox.py` | Append-only log of everything sent (always on) |
 | `github_issue.py` | Comments on one issue you watch |
-| `imessage.py` | Two-way texts via Linq: signed webhook in, API out |
+| `imessage.py` | Two-way texts via Keiki, by polling; `keiki.py` is its API client |
 
 How to add one: [EXTENDING.md](../EXTENDING.md#a-channel).

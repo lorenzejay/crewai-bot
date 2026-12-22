@@ -55,7 +55,7 @@
         }
       ]
     },
-    "max_unattended_turns_per_day": 60
+    "max_unattended_turns_per_day": 25
   },
   "channels": {
     "terminal": true,
@@ -63,10 +63,7 @@
     "github_issue": null,
     "imessage": {
       "enabled": true,
-      "provider": "linq",
-      "allowed_senders": [],
-      "webhook_port": 8787,
-      "ignore_prefix": "dev:"
+      "allowed_senders": []
     }
   },
   "policy": {
@@ -100,11 +97,11 @@
   },
   "session": {
     "rotate_daily_at": "03:00",
-    "max_turns": 80
+    "max_turns": 30
   },
   "history": {
     "retention_days": 90,
-    "restore_messages": 40,
+    "restore_messages": 20,
     "restore_hours": 36
   }
 }

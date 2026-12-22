@@ -10,7 +10,7 @@ See [SECURITY.md](SECURITY.md) for the threat model.
 
 ```text
 you (terminal or iMessage) ─┐
-daily brief, 08:30 ─────────┼─▶ one turn at a time ─▶ Agent (Claude) ─▶ permission gate ─▶ Composio ─▶ Exa · GitHub · Daytona
+daily brief, 08:30 ─────────┼─▶ one turn at a time ─▶ Agent (model) ──▶ permission gate ─▶ Composio ─▶ Exa · GitHub · Daytona
 GitHub events (triggers) ───┤                                    │
 nightly memory "dream" ─────┘                                    └─▶ reply: terminal · iMessage · outbox
 ```
@@ -21,10 +21,10 @@ A full walkthrough with diagrams is in `docs/architecture.html`.
 
 | Part | How it works here | Where |
 |---|---|---|
-| Model | Claude Sonnet 5.5 | `agent.json` |
+| Model | Mistral 5 Flash through OpenRouter; any OpenRouter model works | `agent.json` → `llm` |
 | Loop | CrewAI's agent loop runs tools until the turn is done | CrewAI |
 | Tools + auth | Search Composio for the right tool, then run it, so context stays small. OAuth lives in Composio. | `tools/`, `bot/integrations/composio_client.py` |
-| Channels | Terminal, iMessage via Linq (two-way), an outbox file | `channels/` |
+| Channels | Terminal, iMessage via Keiki (two-way), an outbox file | `channels/` |
 | Identity + memory | `SOUL`/`IDENTITY`/`USER`/`MEMORY.md` load every conversation; daily notes are searched; a 3am "dream" folds them into `MEMORY.md` | `memory/`, `bot/core/memory.py` |
 | Proactivity | Heartbeat checklist, Composio triggers, one prioritized job queue: your texts first | `bot/proactive/`, `memory/HEARTBEAT.md` |
 | Permissions | Block, allow, ask, or queue for approval, decided in code | `bot/gate/policy.py`, `config/bot.json` → `policy` |
@@ -39,20 +39,18 @@ History older than 90 days is pruned (`config/bot.json` → `history`).
 
 ## Run it locally
 
-You need [uv](https://docs.astral.sh/uv/), an Anthropic API key, and a
+You need [uv](https://docs.astral.sh/uv/), an [OpenRouter](https://openrouter.ai) API key, and a
 [Composio](https://composio.dev) project API key (`ak_...`) with Exa, GitHub and
-Daytona connected. For real texts locally, also [ngrok](https://ngrok.com)
-(signed in) and the Linq keys (see [iMessage](#imessage)).
+Daytona connected.
 
 ```sh
 cp .env.example .env        # fill in the keys; never commit .env
 uv sync
 uv run python -m bot             # chat in the terminal (iMessage in dry-run)
-uv run python scripts/dev_imessage.py   # chat + real iMessage: text "dev: ..." to reach it
-uv run pytest                           # unit tests: no keys, no network
+uv run pytest                    # unit tests: no keys, no network
 ```
 
-Add `--daemon` to either run command for no chat prompt.
+Add `--daemon` for no chat prompt.
 
 Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 `.data/memory/HEARTBEAT.md`. To watch a repo for new PRs and issues, replace `OWNER` /
@@ -68,19 +66,21 @@ Then fill in `.data/memory/USER.md` (who you are, which repos matter) and adjust
 | Data | `.data/` (gitignored) | `/data` volume |
 | Secrets | `.env` | SSM Parameter Store |
 | Daily brief, dream, triggers | off; run them with `/heartbeat`, `/dream` | on |
-| iMessage | only texts starting with `dev:`; dry-run unless tunneled (below) | everything except `dev:` texts |
+| iMessage | dry-run: reports are printed, no texts received (change it below) | on, once `KEIKI_API_KEY` is set |
 | Braintrust project | `crewai-bot-dev` | `crewai-bot` |
 
 Dev still uses your real Composio connections, so it reads real GitHub; writes
 still ask you first.
 
-**Real iMessage locally:** `uv run python scripts/dev_imessage.py` starts an ngrok
-tunnel, adds a second Linq webhook subscription pointing at it (production's is
-untouched), and runs the bot with real replies. Text `dev: ...` to reach your
-laptop; production ignores those and answers everything else, so every text gets
-one reply. Dev replies start with `[dev]`. Ctrl+C removes the subscription and
-closes the tunnel. Without a tunnel, `uv run python scripts/fake_imessage.py
-"what's pending?"` sends the running bot a signed fake text instead.
+**Texts locally, without an account:** `scripts/fake_keiki.py` stands in for Keiki on
+your machine. Type a text there and the bot answers it; its header has the two
+commands.
+
+**Real texts locally:** create a second Keiki agent for your laptop, put its key in
+`.env`, run with `CREWAI_BOT_IMESSAGE_LIVE=1`, and text that agent's join code to
+switch over (text production's code to switch back). Don't reuse production's key:
+the two bots would take turns answering your texts. Dev replies start with `[dev]`.
+
 A server with `SSM_PARAMETER_PREFIX` set refuses to start as dev, so a missing
 `CREWAI_BOT_ENV=prod` fails the deploy (and rolls it back) instead of going quiet.
 
@@ -89,22 +89,55 @@ Chat commands: `/apps`, `/connect <app>`, `/approvals`, `/approve <id>`,
 
 ## iMessage
 
-The bot gets its own number through [Linq](https://linqapp.com): reports arrive as
-texts, and you can text back. Text `approvals`, `approve <id>`, `deny <id>` or
-`heartbeat`; anything else is a conversation.
+Texts go through [Keiki](https://onkeiki.com): reports arrive as texts, and you can
+text back. Text `approvals`, `approve <id>`, `deny <id>` or `heartbeat`; anything
+else is a conversation. The bot polls Keiki over HTTPS, so it needs no webhook, open
+port or tunnel, and texts sent while it is down wait for it (up to 24 hours).
 
-1. Get a Linq number and API key; set `LINQ_API_KEY` and `LINQ_OWNER_NUMBER` (your
-   own number, the only one the bot will talk to).
-2. Create a Linq webhook for `message.received` pointing at
-   `https://<host>/linq?version=2026-02-03`, and set `LINQ_WEBHOOK_SECRET` to its
-   signing secret. In production, Terraform prints the URL. Locally you don't
-   create one by hand: `scripts/dev_imessage.py` adds a temporary second webhook
-   through ngrok and removes it on exit (see [Environments](#environments)).
+1. On Keiki, create an agent with an **external harness**. In its **Setup**, choose
+   **Connect your agent → Pull → Create key** and set it as `KEIKI_API_KEY`.
+2. Set `KEIKI_OWNER_NUMBER` to your own number (E.164, like `+14155550123`), the only
+   one the bot will talk to.
+3. Start the bot and text the agent's join code to the shared number. Keiki does not
+   let a bot text first, so reports start after this first text.
+
+To text you on its own, the bot also needs the `agents:write` scope. If the log says
+the key lacks it, create a key that has it for the same agent and set it as
+`KEIKI_NOTICE_API_KEY`. Without it, reports go out with the answer to your next text.
+
+**The shared number allows 3 messages after each text you send.** The bot sends one
+message per answer or report. When the 3 are used up, reports are saved and sent
+together after your next text; the outbox always has them all. A dedicated number
+costs extra on Keiki; see [their pricing](https://onkeiki.com/pricing).
+
+## Cost
+
+Most of the bill is input: every step of a turn sends the whole conversation again.
+What keeps it down, and where to change it:
+
+| Setting | Value | Where |
+|---|---|---|
+| Model and reasoning effort | Mistral 5 Flash, `low` | `agent.json` → `llm` |
+| Longest reply, reasoning included | 12,000 tokens | `agent.json` → `llm.max_tokens` |
+| Highest price accepted, per 1M tokens | $0.50 in, $2 out | `agent.json` → `provider.max_price` |
+| Steps per turn | 15 | `agent.json` → `max_iter` |
+| Tool result size | 12,000 characters, GitHub link noise removed | `tools/composio_execute.py` |
+| Turns before a fresh conversation | 30 | `config/bot.json` → `session` |
+| Background turns per day | 25 | `config/bot.json` → `proactive` |
+
+Also give the OpenRouter key a **credit limit that resets daily**: it is the only hard
+stop. When it is reached the bot says so once, and answers texts with the reason.
+
+To try another model, change `llm.model` to `openrouter/<name>`. Two things to know:
+
+- CrewAI does not send a model's reasoning back to it between tool calls. DeepSeek's
+  thinking models reject that (HTTP 400), so use them with `"reasoning_effort": "none"`.
+- `data_collection: deny` keeps requests away from providers that store or train on
+  prompts. The bot sends your memory and private GitHub content, so leave it on.
 
 ## Deploy to AWS
 
-One Graviton instance (`t4g.micro`, about $11/month) runs the bot and Caddy
-(automatic HTTPS). No SSH, secrets in SSM Parameter Store, deploys from GitHub
+One Graviton instance (`t4g.micro`, about $11/month) runs the bot. No SSH, secrets in SSM Parameter Store, deploys from GitHub
 Actions over OIDC. Everything is in `deploy/`.
 
 1. **Image.** Push to `main`: `.github/workflows/deploy.yml` runs CI (secret
@@ -123,14 +156,17 @@ Actions over OIDC. Everything is in `deploy/`.
    ```sh
    uv run --extra aws python deploy/put_secrets.py --env .env.production
    ```
-4. **Wire up.** Register the `webhook_url` output in Linq. In GitHub, set the
+4. **Wire up.** In GitHub, set the
    repository variables `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN` and `AWS_INSTANCE_ID`
    from `terraform output`; later pushes to `main` roll out automatically. A
    rollout pulls the new image before stopping the old one, and rolls back if
    the bot doesn't stay up for 45 seconds.
 5. **Shell, if you need one:** `terraform output shell` (SSM Session Manager).
 
-`deploy/docker-compose.yml` runs the same two containers on any other Docker host.
+`deploy/docker-compose.yml` runs the same containers on any other Docker host.
+
+Terraform and Compose still set up Caddy and open ports 80 and 443 for the webhook the
+bot used before Keiki. Nothing needs them now, and nothing listens behind Caddy.
 
 ## Permissions
 
@@ -149,7 +185,7 @@ GitHub tools tagged destructive switched off, and its sandbox disabled.
 
 Set `BRAINTRUST_API_KEY` and every turn becomes a trace in the Braintrust project
 `crewai-bot`: `turn:chat`, `turn:imessage`, `turn:heartbeat`, `turn:event`,
-`turn:approval`, `dream`. Each holds the Claude calls (prompts, tokens) and the
+`turn:approval`, `dream`. Each holds the model calls (prompts, tokens) and the
 tool calls with `bot.policy_decision`, an audit trail of everything the bot tried.
 
 Set `CREWAI_AMP_PAT` (a personal access token from CrewAI AMP) and CrewAI also
@@ -175,8 +211,8 @@ bot/              the runtime (python -m bot)
   integrations/   Composio, AWS secrets, tracing
 
 deploy/           Caddyfile, Compose, Terraform, secrets script
-tests/            unit tests (gate, webhook signatures, schedule, history, config)
-scripts/          dev_imessage.py (real texts via ngrok), fake_imessage.py (signed test texts)
+tests/            unit tests (gate, iMessage, model request, schedule, history, config)
+scripts/          fake_keiki.py (a local stand-in for Keiki)
 Dockerfile        non-root, read-only image; no secrets inside
 ```
 

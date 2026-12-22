@@ -22,7 +22,7 @@ from dotenv import dotenv_values
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bot.integrations.aws_secrets import ALLOWED  # noqa: E402
 
-REQUIRED = {"ANTHROPIC_API_KEY", "COMPOSIO_API_KEY"}
+REQUIRED = {"OPENROUTER_API_KEY", "COMPOSIO_API_KEY"}
 
 
 def main() -> None:

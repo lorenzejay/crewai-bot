@@ -123,3 +123,41 @@ def test_out_of_credits_detection():
         )
     )
     assert not eng.out_of_credits(Exception("overloaded_error"))
+
+
+def test_openrouter_spend_limits_count_as_out_of_credits():
+    assert eng.out_of_credits(
+        Exception(
+            "Error code: 403 - {'error': {'code': 403, 'message': 'Budget limit "
+            "exceeded (daily limit). $1.00 of $1.00 used; resets "
+            "2026-12-23T00:00:00.000Z.', 'metadata': {'limit_source': "
+            "'openrouter_key_limit'}}}"
+        )
+    )
+    # Too many requests at once: gone in seconds, so not a reason to stop.
+    assert not eng.out_of_credits(
+        Exception(
+            "Error code: 402 - {'error': {'message': 'Insufficient credits', "
+            "'metadata': {'reason': 'in_flight_budget_exhausted'}}}"
+        )
+    )
+
+
+@pytest.mark.parametrize("error", ["Insufficient credits", "model exploded"])
+def test_a_failed_text_is_always_answered(setup, monkeypatch, error):
+    e, _, _ = setup
+    replies, finished = [], []
+    phone = SimpleNamespace(
+        reply=lambda text, msg: replies.append(text),
+        finish=lambda msg, error=None: finished.append(error),
+    )
+    monkeypatch.setattr(eng.channels, "get", lambda: SimpleNamespace(imessage=phone))
+    monkeypatch.setattr(eng.history, "record", lambda *a, **k: None)
+
+    def fail(*a):
+        raise RuntimeError(error)
+
+    e.run_turn = fail
+    for _ in range(3):  # never throttled: you are waiting each time
+        e._handle(eng.Job(0, "imessage", {"turn_id": "t", "text": "hi"}))
+    assert len(replies) == 3 and finished == ["RuntimeError"] * 3

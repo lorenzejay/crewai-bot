@@ -1,12 +1,34 @@
 import json
+from typing import Any
 
 from crewai.tools import BaseTool
+from pydantic import BaseModel, Field
 
-# ~10k tokens. A single GitHub search can return >1 MB of JSON, which then rides
+# ~3-4k tokens. A single GitHub search can return >1 MB of JSON, which then rides
 # along in every later model call of the turn (seen in Braintrust: 10k -> 550k
 # prompt tokens). Truncate, and tell the model how to ask for less.
-MAX_RESULT_CHARS = 40_000
-from pydantic import BaseModel, Field
+MAX_RESULT_CHARS = 12_000
+
+# GitHub repeats a dozen API links per user, repo and issue. Keep the ones a
+# person or a sandbox can open; drop the rest before truncating, so the limit
+# above is spent on content.
+_KEEP_URLS = {"html_url", "clone_url", "download_url"}
+_NOISE = {"url", "node_id", "gravatar_id", "avatar_url", "_links"}
+
+
+def compact(value: Any) -> Any:
+    """A GitHub result without nulls, opaque ids and API links."""
+    if isinstance(value, dict):
+        return {
+            k: compact(v)
+            for k, v in value.items()
+            if v is not None
+            and k not in _NOISE
+            and (k in _KEEP_URLS or not k.endswith("_url"))
+        }
+    if isinstance(value, list):
+        return [compact(v) for v in value]
+    return value
 
 
 class ComposioExecuteInput(BaseModel):
@@ -96,7 +118,9 @@ class ComposioExecuteTool(BaseTool):
             )
 
         result = composio_client.execute(tool_slug, arguments)
-        out = json.dumps(result, default=str)
+        if tool_slug.upper().startswith("GITHUB_"):
+            result = compact(result)
+        out = json.dumps(result, default=str, ensure_ascii=False, separators=(",", ":"))
         sp.meta(result_type=result.get("result_type"), result_chars=len(out))
         if len(out) > MAX_RESULT_CHARS:
             sp.meta(truncated=True)

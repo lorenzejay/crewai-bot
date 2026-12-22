@@ -7,7 +7,7 @@ by BRAINTRUST_PARENT (default ``project_name:crewai-bot`` in prod,
 What gets traced:
 - one root span per turn: ``turn:chat``, ``turn:heartbeat``, ``turn:event``,
   ``turn:approval``, plus ``dream``; tagged with mode (attended/unattended)
-- every model call (Claude, via the Anthropic instrumentor): prompts,
+- every model call (OpenRouter, via the OpenAI SDK instrumentor): prompts,
   completions, tokens, nested under the turn
 - every tool call (Composio search/execute, memory), with the policy decision
 
@@ -85,10 +85,10 @@ def setup_amp() -> bool:
 
 def _instrument_model_sdk(provider: Any) -> None:
     """Trace calls of whichever model SDK is installed (agent.json -> llm)."""
-    try:  # Claude via the anthropic SDK
-        from opentelemetry.instrumentation.anthropic import AnthropicInstrumentor
+    try:  # OpenRouter (and other compatible APIs) via the openai SDK
+        from opentelemetry.instrumentation.openai import OpenAIInstrumentor
 
-        AnthropicInstrumentor().instrument(tracer_provider=provider)
+        OpenAIInstrumentor().instrument(tracer_provider=provider)
     except ImportError:
         pass
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# crewai-bot: one long-running process (chat engine, scheduler, webhook).
+# crewai-bot: one long-running process (chat engine, scheduler, iMessage poller).
 # Built in CI and pulled by the server; nothing secret is ever baked in.
 
 # Base images are pinned by digest; Dependabot proposes updates.
@@ -26,5 +26,4 @@ ENV PATH=/app/.venv/bin:$PATH \
 WORKDIR /app
 USER bot
 VOLUME ["/data"]
-EXPOSE 8787
 CMD ["python", "-m", "bot", "--daemon"]

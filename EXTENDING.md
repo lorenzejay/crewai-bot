@@ -72,7 +72,7 @@ agent to do still goes through the tools and the gate.
 
 A class with a `name` and `notify(text, *, title)`. See `channels/outbox.py` for
 the smallest one and `channels/imessage.py` for a two-way channel (it also
-receives texts through a signed webhook). Turn it on in `channels/base.py` →
+receives texts, by polling). Turn it on in `channels/base.py` →
 `build()` behind a setting in `config/bot.json` → `channels`, and keep secrets
 in `.env` / SSM, never in `config/`.
 

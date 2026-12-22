@@ -19,14 +19,14 @@ import os
 log = logging.getLogger(__name__)
 
 ALLOWED = {
-    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
     "COMPOSIO_API_KEY",
     "COMPOSIO_USER_ID",
     "BRAINTRUST_API_KEY",
     "CREWAI_AMP_PAT",
-    "LINQ_API_KEY",
-    "LINQ_WEBHOOK_SECRET",
-    "LINQ_OWNER_NUMBER",
+    "KEIKI_API_KEY",
+    "KEIKI_NOTICE_API_KEY",
+    "KEIKI_OWNER_NUMBER",
 }
 
 

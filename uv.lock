@@ -147,25 +147,6 @@ wheels = [
 ]
 
 [[package]]
-name = "anthropic"
-version = "0.73.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "anyio" },
-    { name = "distro" },
-    { name = "docstring-parser" },
-    { name = "httpx" },
-    { name = "jiter" },
-    { name = "pydantic" },
-    { name = "sniffio" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/f0/07/f550112c3f5299d02f06580577f602e8a112b1988ad7c98ac1a8f7292d7e/anthropic-0.73.0.tar.gz", hash = "sha256:30f0d7d86390165f86af6ca7c3041f8720bb2e1b0e12a44525c8edfdbd2c5239", size = 425168, upload-time = "2025-11-14T18:47:52.635Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/b1/5d4d3f649e151e58dc938cf19c4d0cd19fca9a986879f30fea08a7b17138/anthropic-0.73.0-py3-none-any.whl", hash = "sha256:0d56cd8b3ca3fea9c9b5162868bdfd053fbc189b8b56d4290bd2d427b56db769", size = 367839, upload-time = "2025-11-14T18:47:51.195Z" },
-]
-
-[[package]]
 name = "anyio"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -512,11 +493,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/f0/f9a31dd1024d87657deb6f14f66f0f98e88b610702f97c61905ac50eec2a/crewai-1.15.50-py3-none-any.whl", hash = "sha256:3a469212ed704ecb417ee55660c61b8c57337aeab7ce8ea0c6b645866343e80f", size = 1596246, upload-time = "2026-12-04T22:04:39.49Z" },
 ]
 
-[package.optional-dependencies]
-anthropic = [
-    { name = "anthropic" },
-]
-
 [[package]]
 name = "crewai-bot"
 version = "0.1.0"
@@ -524,9 +500,9 @@ source = { editable = "." }
 dependencies = [
     { name = "braintrust", extra = ["otel"] },
     { name = "composio" },
-    { name = "crewai", extra = ["anthropic"] },
+    { name = "crewai" },
     { name = "httpx" },
-    { name = "opentelemetry-instrumentation-anthropic" },
+    { name = "opentelemetry-instrumentation-openai" },
     { name = "python-dotenv" },
 ]
 
@@ -545,9 +521,9 @@ requires-dist = [
     { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.35" },
     { name = "braintrust", extras = ["otel"] },
     { name = "composio", specifier = ">=0.35.1,<0.36" },
-    { name = "crewai", extras = ["anthropic"], specifier = ">=1.15.50,<2.0.0" },
+    { name = "crewai", specifier = ">=1.15.50,<2.0.0" },
     { name = "httpx", specifier = ">=0.27" },
-    { name = "opentelemetry-instrumentation-anthropic" },
+    { name = "opentelemetry-instrumentation-openai" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
 ]
 provides-extras = ["aws"]
@@ -1731,8 +1707,8 @@ wheels = [
 ]
 
 [[package]]
-name = "opentelemetry-instrumentation-anthropic"
-version = "0.63.1"
+name = "opentelemetry-instrumentation-openai"
+version = "0.64.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
@@ -1740,9 +1716,9 @@ dependencies = [
     { name = "opentelemetry-semantic-conventions" },
     { name = "opentelemetry-semantic-conventions-ai" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ee/fa/72fc5fe1e8a73545588489a12717d9d6421e0aa550f4f208d487839be057/opentelemetry_instrumentation_anthropic-0.63.1.tar.gz", hash = "sha256:7f3c4b5827d9136c39a412b6c5c81caa5a3fa0385381e9c60e15126ebfbe3f54", size = 699716, upload-time = "2026-11-16T19:12:08.974Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/c7/e6d0098287591b0ea5e729e1e4bdc8f64cb923bac627ba936fdfaa3cbef1/opentelemetry_instrumentation_openai-0.64.1.tar.gz", hash = "sha256:58f39dc4ce0ec34137023f05782ced2a2920f24f481227a025901c7aaa4987e8", size = 7408807, upload-time = "2026-12-14T14:31:20.353Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/70/0b11b1ea560623d58ec7b1c222685a344ef46a3ea753d5a0c3e0078ad0c0/opentelemetry_instrumentation_anthropic-0.63.1-py3-none-any.whl", hash = "sha256:0a5faeebdc43f8f8b256107443c8be714d03a0fffed0609f051b452541dc9fea", size = 19770, upload-time = "2026-11-16T19:11:27.572Z" },
+    { url = "https://files.pythonhosted.org/packages/54/f0/bd98ea33e564674d59c9dd1fc7958249823b143e20b81ead6efe62edd0fd/opentelemetry_instrumentation_openai-0.64.1-py3-none-any.whl", hash = "sha256:4af09223fd7d79e666bc28e01cac7ca22d24cf05b6c0f02b3dfce52671e6b760", size = 48559, upload-time = "2026-12-14T14:30:43.664Z" },
 ]
 
 [[package]]

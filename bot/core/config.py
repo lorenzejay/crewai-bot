@@ -13,7 +13,7 @@ container, a mounted volume):
 - ``DATA_DIR/memory``: identity files, MEMORY.md, daily notes. Seeded from the
   templates in ``ROOT/memory`` on first start, then never overwritten.
 - ``DATA_DIR/state``: conversation history (history.db), Composio session,
-  approvals, outbox, iMessage chat id.
+  approvals, outbox, iMessage state.
 """
 
 from __future__ import annotations
@@ -89,17 +89,18 @@ class BotConfig:
 
     @property
     def imessage(self) -> dict[str, Any]:
-        """iMessage settings. On only when enabled in bot.json AND a Linq key is
+        """iMessage settings. On only when enabled in bot.json AND a Keiki key is
         set; the owner's number comes from the environment, never the repo."""
         conf = dict(self.channels.get("imessage") or {})
-        conf["to"] = os.environ.get("LINQ_OWNER_NUMBER") or conf.get("to") or ""
-        # Dry-run (dev) needs no API key: nothing is sent. scripts/dev_imessage.py
-        # turns it off for a local bot reachable through an ngrok tunnel.
+        conf["to"] = os.environ.get("KEIKI_OWNER_NUMBER") or conf.get("to") or ""
+        # Dry-run (dev) needs no API key: nothing is received or sent. Turn it off
+        # with CREWAI_BOT_IMESSAGE_LIVE=1, using a Keiki agent and key of its own:
+        # two bots on one key would take turns answering your texts.
         conf["dry_run"] = bool(conf.get("dry_run")) and not (
             not IS_PROD and os.environ.get("CREWAI_BOT_IMESSAGE_LIVE") == "1"
         )
         conf["enabled"] = bool(conf.get("enabled")) and (
-            conf["dry_run"] or bool(os.environ.get("LINQ_API_KEY"))
+            conf["dry_run"] or bool(os.environ.get("KEIKI_API_KEY"))
         )
         return conf
 
