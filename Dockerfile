@@ -21,7 +21,6 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     CREWAI_BOT_HOME=/app \
     CREWAI_BOT_DATA=/data \
-    BOT_BIND=0.0.0.0 \
     HOME=/tmp
 WORKDIR /app
 USER bot

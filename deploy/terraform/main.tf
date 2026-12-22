@@ -1,14 +1,13 @@
-# One small Graviton instance running two containers: the bot and Caddy (TLS).
+# One small Graviton instance running one container: the bot.
 #
 # Security posture:
 # - No SSH: no key pair, port 22 closed. Shell access is SSM Session Manager,
 #   which is IAM-authenticated and logged in CloudTrail.
-# - Inbound: only 80 (ACME challenge + redirect) and 443. Caddy forwards only
-#   /linq to the bot; the bot verifies every webhook's signature.
+# - Inbound: nothing. The bot fetches texts and events itself.
 # - Secrets: SecureString parameters under var.ssm_prefix, readable only by
 #   this instance's role, loaded into the bot's memory at start. Not on disk.
 # - IMDSv2 required (hop limit 2 so the container can reach it). A firewall
-#   rule lets only the bot's container reach it; Caddy cannot.
+#   rule lets only the bot's container reach it.
 # - The instance role has a minimal Session Manager policy, not AWS's managed
 #   AmazonSSMManagedInstanceCore, which can read every parameter in the account.
 # - Encrypted root volume, snapshotted daily (kept 7 days). Daily OS security
@@ -26,7 +25,6 @@ data "aws_ssm_parameter" "al2023_arm64" {
 locals {
   account   = data.aws_caller_identity.current.account_id
   arn       = data.aws_partition.current.partition
-  domain    = var.domain != "" ? var.domain : "${replace(aws_eip.bot.public_ip, ".", "-")}.sslip.io"
   param_arn = "arn:${local.arn}:ssm:${var.region}:${local.account}:parameter${trimsuffix(var.ssm_prefix, "/")}"
 }
 
@@ -38,25 +36,15 @@ resource "aws_eip" "bot" {
 }
 
 resource "aws_security_group" "bot" {
-  name        = var.name
+  name = var.name
+  # Out of date (nothing comes in), but AWS cannot edit it: changing it would
+  # replace the group.
   description = "HTTPS in for the webhook; everything out. No SSH."
 
-  ingress {
-    description      = "HTTP (ACME challenge, redirect to HTTPS)"
-    from_port        = 80
-    to_port          = 80
-    protocol         = "tcp"
-    cidr_blocks      = ["0.0.0.0/0"]
-    ipv6_cidr_blocks = ["::/0"]
-  }
-  ingress {
-    description      = "HTTPS (Linq webhook)"
-    from_port        = 443
-    to_port          = 443
-    protocol         = "tcp"
-    cidr_blocks      = ["0.0.0.0/0"]
-    ipv6_cidr_blocks = ["::/0"]
-  }
+  # Must stay an explicit empty list: without this line Terraform leaves
+  # whatever rules the live group has.
+  ingress = []
+
   egress {
     description      = "Model, Composio, Linq, Braintrust, image pulls, OS updates"
     from_port        = 0
@@ -187,8 +175,6 @@ resource "aws_instance" "bot" {
     bot_image  = var.bot_image
     region     = var.region
     ssm_prefix = var.ssm_prefix
-    domain     = local.domain
-    caddyfile  = file("${path.module}/../Caddyfile")
   })
 
   tags = { Name = var.name }

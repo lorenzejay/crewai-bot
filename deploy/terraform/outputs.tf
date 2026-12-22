@@ -1,8 +1,3 @@
-output "webhook_url" {
-  description = "Register this in Linq for message.received."
-  value       = "https://${local.domain}/linq?version=2026-02-03"
-}
-
 output "public_ip" {
   value = aws_eip.bot.public_ip
 }

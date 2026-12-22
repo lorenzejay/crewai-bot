@@ -21,12 +21,6 @@ variable "bot_image" {
   type        = string
 }
 
-variable "domain" {
-  description = "Hostname for the webhook (point an A record at the elastic IP). Empty: use <ip>.sslip.io."
-  type        = string
-  default     = ""
-}
-
 variable "ssm_prefix" {
   description = "SSM Parameter Store path holding the bot's secrets. Must start and end with /."
   type        = string

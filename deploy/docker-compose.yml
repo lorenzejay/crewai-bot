@@ -10,7 +10,6 @@ services:
       AWS_REGION: ${AWS_REGION:?set AWS_REGION}
     volumes:
       - bot-data:/data
-    expose: ["8787"]          # reachable by Caddy only; not published on the host
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: [ALL]
@@ -21,23 +20,5 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
 
-  caddy:
-    image: caddy:2@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
-    restart: unless-stopped
-    depends_on: [bot]
-    ports: ["80:80", "443:443"]
-    environment:
-      BOT_DOMAIN: ${BOT_DOMAIN:?set BOT_DOMAIN}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    read_only: true
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    security_opt: ["no-new-privileges:true"]
-
 volumes:
   bot-data:
-  caddy-data:
-  caddy-config:

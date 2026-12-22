@@ -338,7 +338,7 @@ code{font-size:.9em;background:var(--plane2);padding:1px 5px;border-radius:3px;o
         <thead><tr><th>Piece</th><th>Where</th><th>Hardening</th></tr></thead>
         <tbody>
           <tr><td>Bot</td><td>container on one EC2 t4g.micro</td><td>non-root, read-only, no capabilities</td></tr>
-          <tr><td>Inbound</td><td>none needed</td><td>the bot polls; Caddy on 80/443 is unused</td></tr>
+          <tr><td>Inbound</td><td>none needed</td><td>the bot polls; no open ports</td></tr>
           <tr><td>Shell access</td><td>SSM Session Manager</td><td>no SSH, port 22 closed</td></tr>
           <tr><td>Secrets</td><td>SSM Parameter Store</td><td>instance role only; in memory, not on disk</td></tr>
           <tr><td>Deploys</td><td>GitHub Actions</td><td>OIDC role, this instance only</td></tr>

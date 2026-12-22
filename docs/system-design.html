@@ -301,7 +301,7 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
     <p>No SSH, no AWS keys in GitHub, and no secrets on disk. Shell access goes through SSM Session Manager, and deploys are a command that only this repo's <code>main</code> branch may send.</p>
     <figure class="mid">
       <div class="scroll">
-      <svg viewBox="0 0 1100 420" role="img" aria-label="Production: the bot container on the EC2 instance polls Keiki for texts; Caddy is still there from an earlier webhook but unused; the bot reads secrets from SSM Parameter Store with its IAM role; GitHub Actions deploys through OIDC and SSM Run Command; the bot calls OpenRouter, Composio, Keiki and the tracing services over HTTPS.">
+      <svg viewBox="0 0 1100 420" role="img" aria-label="Production: the bot container on the EC2 instance polls Keiki for texts; no inbound ports are open; the bot reads secrets from SSM Parameter Store with its IAM role; GitHub Actions deploys through OIDC and SSM Run Command; the bot calls OpenRouter, Composio, Keiki and the tracing services over HTTPS.">
         <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
         <rect class="in" x="20" y="108" width="220" height="64" rx="6"/>
         <text class="t" x="36" y="134">Keiki</text><text class="s" x="36" y="154">iMessage, polled by the bot</text>
@@ -315,8 +315,8 @@ footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
         <text class="k" x="306" y="42">AWS ACCOUNT</text>
         <rect class="bx" x="310" y="56" width="530" height="210" rx="8"/>
         <text class="t" x="326" y="80">EC2 t4g.micro · Amazon Linux 2023</text>
-        <text class="s" x="326" y="98">in: 80/443 · IMDSv2 (bot only) · encrypted · daily snapshots</text>
-        <rect class="in" x="330" y="116" width="160" height="56" rx="5"/><text class="t" x="344" y="140">Caddy</text><text class="s" x="344" y="160">unused, can go</text>
+        <text class="s" x="326" y="98">nothing in · IMDSv2 (bot only) · encrypted · daily snapshots</text>
+        
         <rect class="gate" x="540" y="116" width="170" height="56" rx="5"/><text class="t w" x="554" y="140">bot container</text><text class="s" x="554" y="160" style="fill:#fff">non-root, read-only</text>
         <rect class="in" x="330" y="196" width="160" height="52" rx="5"/><text class="t" x="344" y="218">/data volume</text><text class="s" x="344" y="236">memory and state</text>
         <path class="ln" fill="none" d="M600 116 V106 H262 V140 H242" marker-end="url(#ar3)"/>
@@ -412,8 +412,7 @@ const gaps=[
  ["Backups are daily, not continuous.","The disk is snapshotted once a day and kept 7 days; up to a day of memory and history can be lost."],
  ["Tests are thin.","CI checks imports, dependencies, secrets, Terraform and the image. There are no unit tests of the gate or the scheduler yet."],
  ["GitHub triggers aren't pointed at a repo.","config/bot.json still has OWNER/REPO placeholders."],
- ["The shared number can go quiet.","After 3 messages without a text from you, reports wait and arrive together with the next answer."],
- ["Caddy is left over.","Terraform still opens 80 and 443 for a webhook the bot no longer has."]
+ ["The shared number can go quiet.","After 3 messages without a text from you, reports wait and arrive together with the next answer."]
 ];
 document.getElementById("gaps").innerHTML=gaps.map(g=>`<li><span class="gap">${esc(g[0])}</span> ${esc(g[1])}</li>`).join("");
 new MutationObserver(()=>{for(const c of document.querySelectorAll(".stack td:not([data-l])")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest("table").rows[0].cells[i]?.textContent||""}}).observe(document.body,{childList:true,subtree:true});

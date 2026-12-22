@@ -137,8 +137,8 @@ To try another model, change `llm.model` to `openrouter/<name>`. Two things to k
 
 ## Deploy to AWS
 
-One Graviton instance (`t4g.micro`, about $11/month) runs the bot. No SSH, secrets in SSM Parameter Store, deploys from GitHub
-Actions over OIDC. Everything is in `deploy/`.
+One Graviton instance (`t4g.micro`, about $11/month) runs the bot. No SSH, no open
+inbound ports, secrets in SSM Parameter Store, deploys from GitHub Actions over OIDC. Everything is in `deploy/`.
 
 1. **Image.** Push to `main`: `.github/workflows/deploy.yml` runs CI (secret
    scan, dependency audit, Terraform validate, image checks), then builds the
@@ -165,10 +165,7 @@ Actions over OIDC. Everything is in `deploy/`.
    secrets only at start, and starts without the ones that are missing.
 5. **Shell, if you need one:** `terraform output shell` (SSM Session Manager).
 
-`deploy/docker-compose.yml` runs the same containers on any other Docker host.
-
-Terraform and Compose still set up Caddy and open ports 80 and 443 for the webhook the
-bot used before Keiki. Nothing needs them now, and nothing listens behind Caddy.
+`deploy/docker-compose.yml` runs the same container on any other Docker host.
 
 ## Permissions
 
@@ -212,7 +209,7 @@ bot/              the runtime (python -m bot)
   proactive/      scheduler, triggers, background turns, prompts
   integrations/   Composio, AWS secrets, tracing
 
-deploy/           Caddyfile, Compose, Terraform, secrets script
+deploy/           Compose, Terraform, secrets script
 tests/            unit tests (gate, iMessage, model request, schedule, history, config)
 scripts/          fake_keiki.py (a local stand-in for Keiki)
 Dockerfile        non-root, read-only image; no secrets inside
