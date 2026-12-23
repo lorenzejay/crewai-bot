@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -435,7 +435,7 @@ wheels = [
 
 [[package]]
 name = "composio"
-version = "0.35.1"
+version = "0.37.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -446,27 +446,29 @@ dependencies = [
     { name = "pydantic" },
     { name = "pysher" },
     { name = "requests" },
+    { name = "rfc3986-validator" },
+    { name = "rpds-py" },
     { name = "typing-extensions" },
     { name = "urllib3" },
     { name = "websocket-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/9d/8968b1f2068013ec2e54b2e8829ec4dacd3af3e119268db7772f28dbd78d/composio-0.35.1.tar.gz", hash = "sha256:840c7bc17096fa6fbd18f912fce56816d7b06f060bee157889f8ed126bf49da7", size = 491896, upload-time = "2026-12-02T20:06:04.184Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/92/0e6cd1398b05d70e49db08adafa85d9d81366b1737855d755a9c6f56a1df/composio-0.37.0.tar.gz", hash = "sha256:241777ec1f1716566f51ea7f31e8b9ec9790c62f4ad6927fdeee18b8477c6712", size = 594509, upload-time = "2026-12-17T16:52:04.924Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/3d/d104b648d890069c66ac77e140c925ad24cb6ef3eff167f8e03d2f116349/composio-0.35.1-py3-none-any.whl", hash = "sha256:e71cc577adae224797850a54427b3d9e9d636ef5229c88108d8c5511dfd53207", size = 265274, upload-time = "2026-12-02T20:05:48.129Z" },
+    { url = "https://files.pythonhosted.org/packages/25/d2/caee4758e2c9040bebebd25c4631350268a5874a74b0f7afde50110a7d3c/composio-0.37.0-py3-none-any.whl", hash = "sha256:2c733a39f20abd72ca4183e41ecc60e859f297d1a7c603e609eebfebd9328633", size = 334315, upload-time = "2026-12-17T16:51:49.95Z" },
 ]
 
 [[package]]
 name = "composio-client"
-version = "2.1.36"
+version = "2.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e9/fb/ca702273b403cf7b2140fa7296e34cef5b4ac955e19248ff61c74473803f/composio_client-2.1.36.tar.gz", hash = "sha256:0d0efba16b4ba52e96f5a3413c36b44bfc726e1270a9bc4ec712c8fe70a2cbdc", size = 593890, upload-time = "2026-11-19T09:38:36.95Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/59/34/5de82d3795714cb6430389ebb5c7d346a04faf8a4f05322527f2411c972c/composio_client-2.7.0.tar.gz", hash = "sha256:70ed2289bbe2ed1e4d386c2945b49592d29e5ad569588cc372e36fc8ac9d2015", size = 605246, upload-time = "2026-12-16T15:39:30.842Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9b/99/263686a344ff70bf208b281f8d333a22a9ebeac1720ff64fcdf1cae7e7d9/composio_client-2.1.36-py3-none-any.whl", hash = "sha256:a06e9090b854d9ed0074728361cdf6d794faef3929bf8a43f15da252a2883104", size = 479210, upload-time = "2026-11-19T09:38:35.585Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/c1/cc214ef42270725e7a798ae0652fef9b382525da8cc165a38ef2b2fe4d74/composio_client-2.7.0-py3-none-any.whl", hash = "sha256:fd322808d4c25ab0b433f7bcd99d0c84146327076efa70abae4f590e589c9a12", size = 506830, upload-time = "2026-12-16T15:39:28.771Z" },
 ]
 
 [[package]]
@@ -544,7 +546,7 @@ dev = [
 requires-dist = [
     { name = "boto3", marker = "extra == 'aws'", specifier = ">=1.35" },
     { name = "braintrust", extras = ["otel"] },
-    { name = "composio", specifier = ">=0.35.1,<0.36" },
+    { name = "composio", specifier = ">=0.35.1,<0.38" },
     { name = "crewai", extras = ["anthropic"], specifier = ">=1.15.50,<2.0.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "opentelemetry-instrumentation-anthropic" },
@@ -2474,6 +2476,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
+]
+
+[[package]]
+name = "rfc3986-validator"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/88/f270de456dd7d11dcc808abfa291ecdd3f45ff44e3b549ffa01b126464d0/rfc3986_validator-0.1.1.tar.gz", hash = "sha256:3d44bde7921b3b9ec3ae4e3adca370438eccebc676456449b145d533b240d055", size = 6760, upload-time = "2019-10-28T16:00:19.144Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9e/51/17023c0f8f1869d8806b979a2bffa3f861f26a3f1a66b094288323fba52f/rfc3986_validator-0.1.1-py2.py3-none-any.whl", hash = "sha256:2f235c432ef459970b4306369336b9d5dbdda31b510ca1e327636e01f528bfa9", size = 4242, upload-time = "2019-10-28T16:00:13.976Z" },
 ]
 
 [[package]]
